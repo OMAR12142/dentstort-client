@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   User,
   Phone,
@@ -31,6 +32,7 @@ import { useInsuranceProviders, useAddInsuranceProvider, useDeleteInsuranceProvi
  *   patientToEdit – patient object (for edit mode) | null (for add mode)
  */
 export default function PatientModal({ open, onClose, patientToEdit = null }) {
+  const { t } = useTranslation(['patients', 'common']);
   const isEdit = !!patientToEdit;
 
   const { mutate: createMutate, isPending: createPending } = useCreatePatient();
@@ -131,9 +133,9 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
     e.preventDefault();
     const errs = {};
 
-    if (!form.name.trim()) errs.name = 'Name is required';
-    if (!form.clinic_id) errs.clinic_id = 'Please select a clinic';
-    if (form.commission_percentage === '') errs.commission_percentage = 'Commission % is required';
+    if (!form.name.trim()) errs.name = t('validation.nameRequired');
+    if (!form.clinic_id) errs.clinic_id = t('validation.selectClinic');
+    if (form.commission_percentage === '') errs.commission_percentage = t('validation.commissionRequired');
 
     if (Object.keys(errs).length) {
       setErrors(errs);
@@ -199,7 +201,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
     <Modal
       open={open}
       onClose={onClose}
-      title={isEdit ? 'Edit Patient' : 'Add New Patient'}
+      title={isEdit ? t('editPatient') : t('actions.addNewPatient')}
       size="md"
     >
       {!isEdit && clinics.length === 0 ? (
@@ -208,9 +210,9 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
             <Building2 size={32} />
           </div>
           <div className="space-y-2">
-            <h3 className="font-bold text-amber-900 text-lg">No Clinics Found</h3>
+            <h3 className="font-bold text-amber-900 text-lg">{t('messages.clinicRequired')}</h3>
             <p className="text-amber-700/80 text-sm leading-relaxed max-w-[280px] mx-auto">
-              You must add at least one clinic before you can add patients. 
+              {t('messages.clinicRequiredDesc')}
             </p>
           </div>
           <Link 
@@ -218,7 +220,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
             onClick={onClose}
             className="btn btn-warning w-full rounded-xl shadow-sm border-0 font-bold"
           >
-            Go to Clinics Page
+            {t('actions.goToClinics')}
           </Link>
         </div>
       ) : (
@@ -228,7 +230,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <User size={15} className="text-sky-500" />
-            Full Name <span className="text-error">*</span>
+            {t('fields.fullName')} <span className="text-error">*</span>
           </label>
           <input
             value={form.name}
@@ -236,7 +238,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
             className={`input input-bordered w-full rounded-lg transition-all ${
               errors.name ? 'border-error focus:border-error' : 'focus:border-primary'
             }`}
-            placeholder="Omar Mahmoud"
+            placeholder={t('placeholders.patientName')}
           />
           {errors.name && (
             <div className="flex items-center gap-1.5 text-xs text-error mt-1.5">
@@ -254,7 +256,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
         >
           <div>
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-              <Calendar size={14} className="text-amber-500" /> Date of Birth
+              <Calendar size={14} className="text-amber-500" /> {t('fields.dateOfBirth')}
             </label>
             <input
               type="date"
@@ -266,13 +268,13 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
           </div>
           <div>
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-              <Phone size={14} className="text-teal-500" /> Phone
+              <Phone size={14} className="text-teal-500" /> {t('fields.phone')}
             </label>
             <input
               value={form.phone}
               onChange={(e) => setField('phone', e.target.value)}
               className="input input-bordered w-full rounded-lg focus:border-primary"
-              placeholder="+20 1xx xxx xxxx"
+              placeholder={t('placeholders.phone')}
             />
           </div>
         </motion.div>
@@ -284,13 +286,13 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
           transition={{ delay: 0.06 }}
         >
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-            <Phone size={14} className="text-emerald-500" /> Alternative Phone <span className="text-xs text-base-content/50 pr-1 truncate font-normal">(Optional)</span>
+            <Phone size={14} className="text-emerald-500" /> {t('fields.alternativePhone')} <span className="text-xs text-base-content/50 pe-1 truncate font-normal">{t('fields.optional')}</span>
           </label>
           <input
             value={form.phone2}
             onChange={(e) => setField('phone2', e.target.value)}
             className="input input-bordered w-full rounded-lg focus:border-primary"
-            placeholder="+20 1xx xxx xxxx"
+            placeholder={t('placeholders.phone')}
           />
         </motion.div>
 
@@ -303,7 +305,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
         >
           <div>
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-              <Building2 size={14} className="text-violet-500" /> Clinic <span className="text-error">*</span>
+              <Building2 size={14} className="text-violet-500" /> {t('fields.clinic')} <span className="text-error">*</span>
             </label>
             <select
               value={form.clinic_id}
@@ -312,7 +314,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
                 errors.clinic_id ? 'border-error' : 'focus:border-primary'
               }`}
             >
-              <option value="">— No clinic —</option>
+              <option value="">{t('fields.noClinic')}</option>
               {clinics.map((c) => (
                 <option key={c._id} value={c._id}>
                   {c.name}
@@ -328,7 +330,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
 
           <div>
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-              <Percent size={14} className="text-primary" /> Commission % <span className="text-error">*</span>
+              <Percent size={14} className="text-primary" /> {t('fields.commissionPercentage')} <span className="text-error">*</span>
             </label>
             <input
               type="number"
@@ -340,15 +342,15 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
               className="input input-bordered w-full rounded-lg focus:border-primary"
               placeholder={
                 selectedClinic
-                  ? `${selectedClinic.default_commission_percentage}% (default)`
-                  : 'e.g. 30'
+                  ? t('fields.defaultSuffix', { pct: selectedClinic.default_commission_percentage })
+                  : t('placeholders.commission')
               }
             />
             {selectedClinic && form.commission_percentage !== '' &&
               parseFloat(form.commission_percentage) !== selectedClinic.default_commission_percentage && (
               <p className="text-xs text-amber-600 mt-1.5 flex items-center gap-1">
                 <AlertCircle size={12} />
-                Overriding clinic default ({selectedClinic.default_commission_percentage}%)
+                {t('fields.overridingDefault', { pct: selectedClinic.default_commission_percentage })}
               </p>
             )}
           </div>
@@ -361,7 +363,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
           transition={{ delay: 0.09 }}
         >
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-            <Stethoscope size={14} className="text-rose-400" /> Insurance
+            <Stethoscope size={14} className="text-rose-400" /> {t('fields.insurance')}
           </label>
 
           {!showAddInsurance ? (
@@ -380,10 +382,10 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
             >
               {savedProviders.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {p === 'Private' ? t('common:labels.private') : p}
                 </option>
               ))}
-              <option value="__ADD_NEW__">＋ Add New Insurance…</option>
+              <option value="__ADD_NEW__">{t('actions.addNewInsurance')}</option>
             </select>
           ) : (
             /* ── Add New Insurance inline form ── */
@@ -407,7 +409,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
                   }
                 }}
                 className="input input-bordered flex-1 rounded-lg focus:border-primary"
-                placeholder="e.g., MetLife, AXA…"
+                placeholder={t('placeholders.newInsurance')}
               />
               <button
                 type="button"
@@ -444,24 +446,24 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
         >
           <div>
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-              <MapPin size={14} className="text-indigo-500" /> Address
+              <MapPin size={14} className="text-indigo-500" /> {t('fields.address')}
             </label>
             <input
               value={form.address}
               onChange={(e) => setField('address', e.target.value)}
               className="input input-bordered w-full rounded-lg focus:border-primary"
-              placeholder="e.g., Cairo, Egypt"
+              placeholder={t('placeholders.address')}
             />
           </div>
           <div>
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-              <Briefcase size={14} className="text-cyan-500" /> Job
+              <Briefcase size={14} className="text-cyan-500" /> {t('fields.job')}
             </label>
             <input
               value={form.job}
               onChange={(e) => setField('job', e.target.value)}
               className="input input-bordered w-full rounded-lg focus:border-primary"
-              placeholder="e.g., Engineer"
+              placeholder={t('placeholders.job')}
             />
           </div>
         </motion.div>
@@ -473,17 +475,17 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
           transition={{ delay: 0.13 }}
         >
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-            <AlertCircle size={14} className="text-orange-500" /> Medical History & Drugs
+            <AlertCircle size={14} className="text-orange-500" /> {t('fields.medicalHistory')}
           </label>
           <textarea
             value={form.medical_history}
             onChange={(e) => setField('medical_history', e.target.value)}
             className="textarea textarea-bordered w-full rounded-lg resize-none focus:border-primary"
-            placeholder="e.g., Diabetic, Penicillin Allergy, Aspirin, Metformin"
+            placeholder={t('placeholders.medicalHistory')}
             rows="2"
           />
           <p className="text-xs text-base-content/50 mt-1 flex items-center">
-            <Info size={12} className="mr-1 shrink-0" /> Separate multiple conditions or drugs with commas
+            <Info size={12} className="me-1 shrink-0" /> {t('messages.medicalHistoryTip')}
           </p>
         </motion.div>
 
@@ -495,17 +497,17 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
           transition={{ delay: 0.17 }}
         >
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
-            <User size={14} className="text-secondary" /> Status
+            <User size={14} className="text-secondary" /> {t('fields.patientStatus')}
           </label>
           <select
             value={form.status}
             onChange={(e) => setField('status', e.target.value)}
             className="select select-bordered w-full rounded-lg focus:border-primary"
           >
-            <option value="Active">Active</option>
-            <option value="On-Hold">On-Hold</option>
-            <option value="Completed">Completed</option>
-            <option value="Dropped">Dropped</option>
+            <option value="Active">{t('status.active')}</option>
+            <option value="On-Hold">{t('status.onHold')}</option>
+            <option value="Completed">{t('status.completed')}</option>
+            <option value="Dropped">{t('status.dropped')}</option>
           </select>
         </motion.div>
 
@@ -521,7 +523,7 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
             onClick={onClose}
             className="btn btn-ghost rounded-lg flex-1"
           >
-            Cancel
+            {t('common:actions.cancel')}
           </button>
           <button
             type="submit"
@@ -531,12 +533,12 @@ export default function PatientModal({ open, onClose, patientToEdit = null }) {
             {isPending ? (
               <>
                 <span className="loading loading-spinner loading-sm" />
-                {isEdit ? 'Saving…' : 'Adding…'}
+                {isEdit ? t('common:actions.saving') : t('actions.adding')}
               </>
             ) : isEdit ? (
-              'Save Changes'
+              t('actions.saveChanges')
             ) : (
-              '+ Add Patient'
+              `+ ${t('actions.addPatient')}`
             )}
           </button>
         </motion.div>

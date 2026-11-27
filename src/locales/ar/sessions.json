@@ -19,10 +19,48 @@
     "uploadImages": "رفع صور",
     "maxImages": "بحد أقصى {{max}} صور",
     "removeImage": "حذف الصورة",
-    "submit": "تسجيل الجلسة",
+    "submit": "حفظ الجلسة",
     "update": "تحديث الجلسة",
-    "submitting": "جاري التسجيل...",
-    "updating": "جاري التحديث..."
+    "submitting": "جاري الحفظ...",
+    "updating": "جاري التحديث...",
+    "patient": "المريض",
+    "searchPatient": "ابحث عن مريض…",
+    "choosePatient": "اختر مريضاً",
+    "custom": "مخصص",
+    "customPlaceholder": "اكتب فئة مخصصة (مثال: تأمين)...",
+    "addBtn": "إضافة",
+    "slotsRemaining": "({{count}} خانات متبقية)",
+    "clickAddMoreMedia": "انقر لإضافة المزيد من الصور",
+    "clickUploadMedia": "انقر لرفع الأشعة أو الصور",
+    "currentMedia": "الوسائط الحالية",
+    "newMediaToUpload": "وسائط جديدة للرفع",
+    "removeFromSession": "إزالة من الجلسة",
+    "exampleDetails": "علاج جذور للضرس العلوي الأيسر…"
+  },
+  "defaultCategories": {
+    "Surgery": "جراحة",
+    "Implant": "زراعة",
+    "Endo": "علاج جذور",
+    "Perio": "أمراض لثة",
+    "Fixed": "تركيبات ثابتة",
+    "Removable": "تركيبات متحركة",
+    "Restorative": "حشوات وتجميل",
+    "General": "عام"
+  },
+  "validation": {
+    "onlyImagesAllowed": "يُسمح فقط بصور JPG و PNG و WebP.",
+    "maxImageSize": "يجب ألا يتجاوز حجم كل صورة 5 ميجابايت.",
+    "invalidImage": "تم اختيار صورة غير صالحة.",
+    "maxReached": "تم الوصول للحد الأقصى (5 صور).",
+    "onlyAddedLimit": "تمت إضافة {{count}} صور فقط. الحد الأقصى 5 صور إجمالاً.",
+    "selectPatient": "يرجى اختيار المريض",
+    "selectCategory": "يرجى اختيار نوع علاج واحد على الأقل",
+    "maxTotalExceeded": "لا يمكن أن يتجاوز إجمالي الصور 5. يرجى حذف بعضها."
+  },
+  "confirmZero": {
+    "title": "تأكيد ماليات الجلسة",
+    "message": "هل أنت متأكد من حفظ الجلسة بتكلفة إجمالية ومبلغ مدفوع يساوي 0؟",
+    "yesSave": "نعم، احفظ الجلسة"
   },
   "categories": {
     "checkup": "فحص",
@@ -64,6 +102,8 @@
     "updated": "تم تحديث الجلسة بنجاح",
     "deleted": "تم حذف الجلسة بنجاح",
     "createError": "فشل في تسجيل الجلسة",
-    "updateError": "فشل في تحديث الجلسة"
+    "updateError": "فشل في تحديث الجلسة",
+    "conflictUpdate": "تم تحديث الجلسة، لكن وقت الموعد القادم محجوز مسبقاً!",
+    "conflictCreate": "تم حفظ الجلسة، لكن وقت الموعد القادم محجوز مسبقاً!"
   }
 }

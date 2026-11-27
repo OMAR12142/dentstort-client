@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { Plus, AlertCircle, ListTodo, Tag, Building2, CalendarDays, User, Info } from 'lucide-react';
 import Modal from './Modal';
 import { useCreateTask } from '../hooks/useTasks';
@@ -7,6 +8,7 @@ import { useClinics } from '../hooks/useClinics';
 import { usePatients } from '../hooks/usePatients';
 
 export default function AddTaskModal({ open, onClose }) {
+  const { t } = useTranslation(['tasks', 'common']);
   const { mutate, isPending } = useCreateTask();
   const { data: clinicsData } = useClinics();
 
@@ -45,7 +47,7 @@ export default function AddTaskModal({ open, onClose }) {
     const errs = {};
 
     if (!formData.text.trim()) {
-      errs.text = 'Task description is required';
+      errs.text = t('form.required');
     }
 
     if (Object.keys(errs).length) {
@@ -71,17 +73,17 @@ export default function AddTaskModal({ open, onClose }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add Task" size="md">
+    <Modal open={open} onClose={onClose} title={t('addTask')} size="md">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {/* Task Description */}
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <ListTodo size={14} className="text-primary/60" />
-            Task Description <span className="text-error">*</span>
+            {t('form.taskDescription')} <span className="text-error">*</span>
           </label>
           <textarea
             className={`textarea textarea-bordered w-full rounded-xl focus:border-primary focus:ring-1 focus:ring-primary transition-all resize-none shadow-sm ${errors.text ? 'border-error focus:border-error' : 'focus:border-primary'}`}
-            placeholder="e.g., Send patient report to lab, Follow up with Ahmed..."
+            placeholder={t('form.taskPlaceholder')}
             rows="3"
             value={formData.text}
             onChange={(e) => handleChange('text', e.target.value)}
@@ -98,17 +100,17 @@ export default function AddTaskModal({ open, onClose }) {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <Tag size={14} className="text-primary/60" />
-            Task Type
+            {t('form.taskType')}
           </label>
           <select
             className="select select-bordered w-full rounded-xl focus:border-primary focus:ring-1 focus:ring-primary transition-all shadow-sm"
             value={formData.type}
             onChange={(e) => handleChange('type', e.target.value)}
           >
-            <option value="General">General</option>
-            <option value="Lab_Work">Lab Work</option>
-            <option value="Follow_Up">Follow Up</option>
-            <option value="Financial">Financial</option>
+            <option value="General">{t('types.General')}</option>
+            <option value="Lab_Work">{t('types.Lab_Work')}</option>
+            <option value="Follow_Up">{t('types.Follow_Up')}</option>
+            <option value="Financial">{t('types.Financial')}</option>
           </select>
         </motion.div>
 
@@ -116,14 +118,14 @@ export default function AddTaskModal({ open, onClose }) {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <Building2 size={14} className="text-primary/60" />
-            Clinic <span className="text-xs text-base-content/50">(Optional)</span>
+            {t('form.clinic')} <span className="text-xs text-base-content/50">{t('optional')}</span>
           </label>
           <select
             className="select select-bordered w-full rounded-xl focus:border-primary focus:ring-1 focus:ring-primary transition-all shadow-sm"
             value={formData.clinic_id}
             onChange={(e) => handleChange('clinic_id', e.target.value)}
           >
-            <option value="">Select clinic...</option>
+            <option value="">{t('form.selectClinic')}</option>
             {clinics.map((c) => (
               <option key={c._id} value={c._id}>
                 {c.name}
@@ -141,14 +143,14 @@ export default function AddTaskModal({ open, onClose }) {
           >
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
               <User size={14} className="text-sky-500" />
-              Patient <span className="text-xs text-base-content/50">(Optional)</span>
+              {t('form.patient')} <span className="text-xs text-base-content/50">{t('optional')}</span>
             </label>
             <select
               className="select select-bordered w-full rounded-xl focus:border-primary focus:ring-1 focus:ring-primary transition-all shadow-sm"
               value={formData.patient_id}
               onChange={(e) => handleChange('patient_id', e.target.value)}
             >
-              <option value="">Select patient...</option>
+              <option value="">{t('form.selectPatient')}</option>
               {patients.map((p) => (
                 <option key={p._id} value={p._id}>
                   {p.name}{p.phone ? ` — ${p.phone}` : ''}
@@ -156,7 +158,7 @@ export default function AddTaskModal({ open, onClose }) {
               ))}
             </select>
             <p className="text-xs text-base-content/50 mt-1.5 flex items-start gap-1">
-              <Info size={12} className="mt-0.5 shrink-0" /> Linking a patient enables the WhatsApp quick-call button on this task.
+              <Info size={12} className="mt-0.5 shrink-0" /> {t('form.linkPatientHelp')}
             </p>
           </motion.div>
         )}
@@ -165,7 +167,7 @@ export default function AddTaskModal({ open, onClose }) {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <CalendarDays size={14} className="text-primary/60" />
-            Due Date <span className="text-xs text-base-content/50">(Optional)</span>
+            {t('form.dueDate')} <span className="text-xs text-base-content/50">{t('optional')}</span>
           </label>
           <input
             type="date"
@@ -178,7 +180,7 @@ export default function AddTaskModal({ open, onClose }) {
         {/* Buttons */}
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="flex gap-3 pt-4">
           <button type="button" onClick={onClose} className="btn btn-ghost rounded-lg flex-1">
-            Cancel
+            {t('common:actions.cancel')}
           </button>
           <button
             type="submit"
@@ -188,12 +190,12 @@ export default function AddTaskModal({ open, onClose }) {
             {isPending ? (
               <>
                 <span className="loading loading-spinner loading-sm" />
-                Adding...
+                {t('form.submitting')}
               </>
             ) : (
               <>
                 <Plus size={18} />
-                Add Task
+                {t('form.submit')}
               </>
             )}
           </button>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import {
   Building2,
   Users,
@@ -15,51 +16,16 @@ import {
 } from 'lucide-react';
 
 const TOUR_STEPS = [
-  {
-    icon: Sparkles,
-    title: 'Welcome to DentStory! 🦷',
-    description:
-      "Let's take a quick 1-minute tour to help you get started with managing your clinics, patients, and financials!",
-    color: '#0ea5e9',
-  },
-  {
-    icon: Building2,
-    title: 'Step 1: Add Your Clinics',
-    description:
-      'First things first! Navigate to the Clinics page from the sidebar and add your clinic. You MUST have at least one clinic before adding patients.',
-    color: '#8b5cf6',
-  },
-  {
-    icon: Users,
-    title: 'Step 2: Add Your Patients',
-    description:
-      'Once your clinic is set up, go to the Patients page and click "Add Patient" to register your first patient and assign them to a clinic.',
-    color: '#10b981',
-  },
-  {
-    icon: CalendarDays,
-    title: 'Step 3: Schedule Appointments',
-    description:
-      'Use the Agenda page to manage all your scheduled appointments, follow-ups, and view your calendar at a glance.',
-    color: '#f59e0b',
-  },
-  {
-    icon: Image,
-    title: 'Step 4: Build Your Portfolio',
-    description:
-      'Showcase your best clinical work! Upload up to 8 Before/After photos directly from your phone or computer gallery, or pick existing photos from your Session Media Library.',
-    color: '#ec4899',
-  },
-  {
-    icon: BarChart3,
-    title: 'Step 5: Track Your Earnings',
-    description:
-      'Your dashboard and analytics are fully automated! Watch your Net Profit grow based on the sessions and expenses you log.',
-    color: '#06b6d4',
-  },
+  { icon: Sparkles, titleKey: 'tour.step0Title', descKey: 'tour.step0Desc', color: '#0ea5e9' },
+  { icon: Building2, titleKey: 'tour.step1Title', descKey: 'tour.step1Desc', color: '#8b5cf6' },
+  { icon: Users, titleKey: 'tour.step2Title', descKey: 'tour.step2Desc', color: '#10b981' },
+  { icon: CalendarDays, titleKey: 'tour.step3Title', descKey: 'tour.step3Desc', color: '#f59e0b' },
+  { icon: Image, titleKey: 'tour.step4Title', descKey: 'tour.step4Desc', color: '#ec4899' },
+  { icon: BarChart3, titleKey: 'tour.step5Title', descKey: 'tour.step5Desc', color: '#06b6d4' },
 ];
 
 export default function OnboardingTour() {
+  const { t } = useTranslation('common');
   const user = useAuthStore((s) => s.user);
   const updateUser = useAuthStore((s) => s.updateUser);
 
@@ -99,7 +65,7 @@ export default function OnboardingTour() {
     // 3. Tell the backend (fire-and-forget, localStorage is already set)
     try {
       await api.put('/api/auth/onboarding-complete');
-      toast.success("You're all set! 🎉");
+      toast.success(t('tour.allSet'));
     } catch (err) {
       console.error('Failed to save onboarding status:', err);
       // Don't revert — localStorage is the source of truth for the UI
@@ -135,8 +101,8 @@ export default function OnboardingTour() {
         {/* Close button */}
         <button
           onClick={handleClose}
-          className="absolute top-4 right-4 z-10 p-1.5 rounded-lg text-base-content/40 hover:text-base-content hover:bg-base-200 transition-colors"
-          aria-label="Close tour"
+          className="absolute top-4 end-4 z-10 p-1.5 rounded-lg text-base-content/40 hover:text-base-content hover:bg-base-200 transition-colors"
+          aria-label={t('tour.closeTour')}
         >
           <X size={18} />
         </button>
@@ -144,7 +110,7 @@ export default function OnboardingTour() {
         {/* Progress bar */}
         <div className="h-1 bg-base-200">
           <div
-            className="h-full transition-all duration-500 ease-out rounded-r-full"
+            className="h-full transition-all duration-500 ease-out rounded-e-full"
             style={{
               width: `${((step + 1) / TOUR_STEPS.length) * 100}%`,
               backgroundColor: currentStep.color,
@@ -164,12 +130,12 @@ export default function OnboardingTour() {
 
           {/* Title */}
           <h2 className="text-xl font-black text-base-content mb-2 tracking-tight">
-            {currentStep.title}
+            {t(currentStep.titleKey)}
           </h2>
 
           {/* Description */}
           <p className="text-sm text-base-content/70 leading-relaxed mb-6">
-            {currentStep.description}
+            {t(currentStep.descKey)}
           </p>
 
           {/* Step indicator dots */}
@@ -188,7 +154,7 @@ export default function OnboardingTour() {
                   backgroundColor:
                     i <= step ? currentStep.color : 'currentColor',
                 }}
-                aria-label={`Go to step ${i + 1}`}
+                aria-label={t('tour.goToStep', { step: i + 1 })}
               />
             ))}
           </div>
@@ -202,15 +168,15 @@ export default function OnboardingTour() {
                   onClick={handleSkip}
                   className="text-xs font-semibold text-base-content/40 hover:text-base-content/70 transition-colors px-2 py-1.5"
                 >
-                  Skip Tour
+                  {t('actions.skipTour')}
                 </button>
               ) : (
                 <button
                   onClick={handlePrev}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-base-content/60 hover:text-base-content transition-colors px-2 py-1.5"
                 >
-                  <ChevronLeft size={14} />
-                  Back
+                  <ChevronLeft size={14} className="rtl:rotate-180" />
+                  {t('actions.back')}
                 </button>
               )}
             </div>
@@ -222,11 +188,11 @@ export default function OnboardingTour() {
               style={{ backgroundColor: currentStep.color }}
             >
               {isLast ? (
-                "Let's Go!"
+                t('actions.letsGo')
               ) : (
                 <>
-                  Next
-                  <ChevronRight size={14} />
+                  {t('actions.next')}
+                  <ChevronRight size={14} className="rtl:rotate-180" />
                 </>
               )}
             </button>
@@ -236,7 +202,7 @@ export default function OnboardingTour() {
         {/* Step counter */}
         <div className="px-8 pb-4">
           <p className="text-[10px] font-medium text-base-content/30 text-center">
-            {step + 1} of {TOUR_STEPS.length}
+            {t('tour.stepCounter', { step: step + 1, total: TOUR_STEPS.length })}
           </p>
         </div>
       </div>

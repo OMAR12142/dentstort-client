@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Info, AlertTriangle, AlertCircle, CheckCircle, Bell, ExternalLink } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useActiveAnnouncement } from '../hooks/useAdmin';
 
 export default function AnnouncementBanner() {
+  const { t, i18n } = useTranslation('admin');
+  const isRtl = i18n.dir() === 'rtl';
   const { data: active, isLoading } = useActiveAnnouncement();
   const [isVisible, setIsVisible] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -85,19 +88,19 @@ export default function AnnouncementBanner() {
                 <div key={i} className="flex items-center gap-12 px-12 text-white">
                   <div className="flex items-center gap-3">
                     <span className="shrink-0 bg-white/20 p-1 rounded-md">{styles.icon}</span>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80">{active.title}:</span>
-                    <span className="text-xs font-bold tracking-wide">{active.content}</span>
+                    <span className={`text-[10px] font-black opacity-80 ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>{active.title}:</span>
+                    <span className={`text-xs font-bold ${isRtl ? '' : 'tracking-wide'}`}>{active.content}</span>
                   </div>
                 </div>
               ))}
             </motion.div>
 
             {/* Static Close Button Overlay */}
-            <div className="absolute right-0 top-0 bottom-0 px-4 flex items-center bg-inherit shadow-[-20px_0_20px_-5px_rgba(0,0,0,0.1)]">
+            <div className="absolute end-0 top-0 bottom-0 px-4 flex items-center bg-inherit shadow-[-20px_0_20px_-5px_rgba(0,0,0,0.1)]">
                <button
                 onClick={handleDismiss}
                 className="p-1.5 hover:bg-white/20 rounded-full text-white transition-all"
-                aria-label="Dismiss"
+                aria-label={t('announcements.dismiss')}
               >
                 <X size={16} />
               </button>
@@ -131,34 +134,35 @@ export default function AnnouncementBanner() {
                     {styles.icon}
                   </div>
                   <div>
-                    <h2 className="text-lg font-black text-base-content uppercase tracking-widest">{active.title}</h2>
-                    <p className="text-[10px] font-bold text-base-content/40 uppercase tracking-widest">Clinical Announcement</p>
+                    <h2 className={`text-lg font-black text-base-content ${isRtl ? '' : 'uppercase tracking-widest'}`}>{active.title}</h2>
+                    <p className={`text-[10px] font-bold text-base-content/40 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('announcements.clinicalAnnouncement')}</p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setShowModal(false)}
                   className="p-2 hover:bg-base-200 rounded-xl transition-colors"
+                  aria-label={t('announcements.dismiss')}
                 >
                   <X size={20} />
                 </button>
               </div>
 
               <div className="bg-base-200/50 p-6 rounded-3xl mb-6">
-                <p className="text-base text-base-content font-medium leading-relaxed italic">
+                <p className={`text-base text-base-content font-medium leading-relaxed ${isRtl ? '' : 'italic'}`}>
                   "{active.content}"
                 </p>
               </div>
 
-              <div className="flex justify-between items-center text-[10px] font-bold text-base-content/40 uppercase tracking-widest">
-                <span>DentStory Broadcast Hub</span>
-                <span>{new Date(active.createdAt).toLocaleDateString()}</span>
+              <div className={`flex justify-between items-center text-[10px] font-bold text-base-content/40 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+                <span>DentStory {t('announcements.broadcastHub')}</span>
+                <span>{new Date(active.createdAt).toLocaleDateString(i18n.language === 'ar' ? 'ar-EG' : 'en-US')}</span>
               </div>
 
               <button
                 onClick={() => setShowModal(false)}
-                className={`w-full py-4 rounded-2xl ${styles.bg} text-white text-xs font-black uppercase tracking-[0.2em] mt-8 hover:scale-[1.02] active:scale-95 transition-all shadow-lg`}
+                className={`w-full py-4 rounded-2xl ${styles.bg} text-white text-xs font-black mt-8 hover:scale-[1.02] active:scale-95 transition-all shadow-lg ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}
               >
-                Acknowledge
+                {t('announcements.acknowledge')}
               </button>
             </motion.div>
           </div>

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Receipt,
   Plus,
@@ -26,9 +27,6 @@ import { useExpenses, useCreateExpense, useUpdateExpense, useDeleteExpense } fro
 import { useClinics } from '../hooks/useClinics';
 import SEO from '../components/common/SEO';
 
-// ════════════════════════════════════════════════
-//  CONSTANTS
-// ════════════════════════════════════════════════
 const CATEGORIES = ['Material', 'Salaries', 'Lab', 'Other'];
 
 const CATEGORY_CONFIG = {
@@ -38,17 +36,15 @@ const CATEGORY_CONFIG = {
   Other: { icon: Coffee, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20', badge: 'bg-amber-500/10 text-amber-600' },
 };
 
-const TIMEFRAME_OPTIONS = [
-  { value: 'monthly', label: 'This Month' },
-  { value: 'yearly', label: 'This Year' },
-  { value: 'all', label: 'All Time' },
-];
+const TIMEFRAME_KEYS = ['monthly', 'yearly', 'all'];
 
-// ════════════════════════════════════════════════
-//  EXPENSE RECORDS PAGE
-// ════════════════════════════════════════════════
 export default function ExpenseRecordsPage() {
+  const { t, i18n } = useTranslation(['expenses', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
+  const dateLocale = isRtl ? 'ar-EG' : 'en-GB';
+  const monthHeaderLocale = isRtl ? 'ar-EG' : 'en-US';
   const navigate = useNavigate();
+
   const [timeframe, setTimeframe] = useState('all');
   const [filterClinic, setFilterClinic] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
@@ -56,7 +52,6 @@ export default function ExpenseRecordsPage() {
   const [page, setPage] = useState(1);
   const limit = 100;
 
-  // Modals
   const [addModal, setAddModal] = useState(false);
   const [editModal, setEditModal] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -64,7 +59,6 @@ export default function ExpenseRecordsPage() {
   const { data: clinicsData } = useClinics();
   const clinics = Array.isArray(clinicsData) ? clinicsData : clinicsData?.clinics || [];
 
-  // Build expense list filters
   const listFilters = useMemo(() => {
     const f = { page, limit };
     if (filterClinic) f.clinic_id = filterClinic;
@@ -87,13 +81,11 @@ export default function ExpenseRecordsPage() {
   const expenses = expenseData?.expenses || [];
   const pagination = expenseData?.pagination || {};
 
-  // Track which month groups are collapsed
   const [collapsedMonths, setCollapsedMonths] = useState({});
 
   const toggleMonth = (key) =>
     setCollapsedMonths((prev) => ({ ...prev, [key]: !prev[key] }));
 
-  // Filter by search query (client-side on loaded expenses)
   const filteredExpenses = useMemo(() => {
     if (!searchQuery.trim()) return expenses;
     const q = searchQuery.toLowerCase();
@@ -106,7 +98,6 @@ export default function ExpenseRecordsPage() {
     );
   }, [expenses, searchQuery]);
 
-  // Group filtered expenses by month/year
   const groupedExpenses = useMemo(() => {
     const groups = {};
     filteredExpenses.forEach((exp) => {
@@ -115,7 +106,7 @@ export default function ExpenseRecordsPage() {
       if (!groups[key]) {
         groups[key] = {
           key,
-          label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+          label: d.toLocaleDateString(monthHeaderLocale, { month: 'long', year: 'numeric' }),
           month: d.getMonth(),
           year: d.getFullYear(),
           items: [],
@@ -126,9 +117,8 @@ export default function ExpenseRecordsPage() {
       groups[key].total += exp.amount || 0;
     });
     return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
-  }, [filteredExpenses]);
+  }, [filteredExpenses, monthHeaderLocale]);
 
-  // Grand total of all visible expenses
   const grandTotal = useMemo(
     () => filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0),
     [filteredExpenses]
@@ -140,26 +130,26 @@ export default function ExpenseRecordsPage() {
 
   return (
     <div className="max-w-full overflow-x-hidden space-y-6 animate-in fade-in duration-500">
-      <SEO title="Expense Records | DentStory" />
+      <SEO title={`${t('recordsTitle')} | DentStory`} />
 
-      {/* ── Header ── */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-neutral-light/30">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/expenses')}
               className="w-9 h-9 rounded-xl bg-base-200 border border-base-content/10 flex items-center justify-center hover:bg-base-300 transition-colors"
-              title="Back to Expenses"
+              title={t('actions.backToExpenses')}
             >
-              <ArrowLeft size={16} className="text-base-content/60" />
+              <ArrowLeft size={16} className="text-base-content/60 rtl:rotate-180" />
             </button>
             <div className="w-2 h-8 bg-error rounded-full" />
-            <h1 className="text-2xl sm:text-3xl font-black text-base-content tracking-tight uppercase italic">
-              Expense Records
+            <h1 className={`text-2xl sm:text-3xl font-black text-base-content tracking-tight ${isRtl ? '' : 'uppercase italic'}`}>
+              {t('recordsTitle')}
             </h1>
           </div>
-          <p className="text-base-content/50 text-sm font-medium ml-14">
-            Full history of all your expense records, organized by month.
+          <p className="text-base-content/50 text-sm font-medium ms-14">
+            {t('recordsSubtitle')}
           </p>
         </div>
 
@@ -168,25 +158,25 @@ export default function ExpenseRecordsPage() {
           className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/20 active:scale-95"
         >
           <Plus size={16} />
-          Add Expense
+          {t('actions.addExpense')}
         </button>
       </div>
 
-      {/* ── Filters + Search Bar ── */}
+      {/* Filters + Search Bar */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white dark:bg-base-200/50 p-2 rounded-2xl border border-slate-200 dark:border-neutral-light/50 shadow-sm">
-          <div className="px-3 py-1.5 flex items-center gap-2 text-[10px] font-black uppercase text-base-content/40 tracking-widest sm:border-r border-slate-200 dark:border-neutral-light/30">
+          <div className={`px-3 py-1.5 flex items-center gap-2 text-[10px] font-black text-base-content/40 sm:border-e border-slate-200 dark:border-neutral-light/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
             <Filter size={12} />
-            Filters
+            {t('filters')}
           </div>
           <div className="flex flex-wrap gap-2 items-center flex-1">
             <select
               value={timeframe}
               onChange={(e) => { setTimeframe(e.target.value); setPage(1); }}
-              className="select select-sm font-black text-xs uppercase tracking-widest focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
+              className={`select select-sm font-black text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none ${isRtl ? '' : 'uppercase tracking-widest'}`}
             >
-              {TIMEFRAME_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              {TIMEFRAME_KEYS.map((tf) => (
+                <option key={tf} value={tf}>{t(`timeframe.${tf}`)}</option>
               ))}
             </select>
 
@@ -195,7 +185,7 @@ export default function ExpenseRecordsPage() {
               onChange={(e) => { setFilterClinic(e.target.value); setPage(1); }}
               className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
             >
-              <option value="">All Clinics</option>
+              <option value="">{t('filter.allClinics')}</option>
               {clinics.map((c) => (
                 <option key={c._id} value={c._id}>{c.name}</option>
               ))}
@@ -206,54 +196,54 @@ export default function ExpenseRecordsPage() {
               onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}
               className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
             >
-              <option value="">All Categories</option>
+              <option value="">{t('filter.allCategories')}</option>
               {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
+                <option key={cat} value={cat}>{t(`categories.${cat}`)}</option>
               ))}
             </select>
 
             {/* Search */}
             <div className="relative flex-1 min-w-[180px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/30" />
+              <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/30" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search expenses..."
-                className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-base-200 border border-slate-200 dark:border-base-content/10 text-xs font-medium text-base-content placeholder:text-base-content/30 focus:outline-none focus:ring-2 focus:ring-error/20 focus:border-error/30 transition-all"
+                placeholder={t('search.placeholder')}
+                className="w-full ps-9 pe-3 py-1.5 rounded-xl bg-slate-100 dark:bg-base-200 border border-slate-200 dark:border-base-content/10 text-xs font-medium text-base-content placeholder:text-base-content/30 focus:outline-none focus:ring-2 focus:ring-error/20 focus:border-error/30 transition-all"
               />
             </div>
           </div>
         </div>
 
-        {/* ── Stats Strip ── */}
+        {/* Stats Strip */}
         <div className="flex flex-wrap items-center gap-4 px-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-base-content/30">Total</span>
-            <span className="text-sm font-black text-error">{grandTotal.toLocaleString()} <span className="text-[10px] font-bold opacity-50">EGP</span></span>
+            <span className={`text-[10px] font-black text-base-content/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('common:labels.total')}</span>
+            <span className="text-sm font-black text-error">{grandTotal.toLocaleString()} <span className="text-[10px] font-bold opacity-50">{t('common:currency')}</span></span>
           </div>
           <div className="w-px h-4 bg-base-content/10" />
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-base-content/30">Records</span>
+            <span className={`text-[10px] font-black text-base-content/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('stats.records')}</span>
             <span className="text-sm font-bold text-base-content/70">{filteredExpenses.length}</span>
           </div>
           <div className="w-px h-4 bg-base-content/10" />
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-base-content/30">Months</span>
+            <span className={`text-[10px] font-black text-base-content/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('stats.months')}</span>
             <span className="text-sm font-bold text-base-content/70">{groupedExpenses.length}</span>
           </div>
           {pagination.totalItems > limit && (
             <>
               <div className="w-px h-4 bg-base-content/10" />
               <span className="text-[10px] font-bold text-base-content/40">
-                Showing {filteredExpenses.length} of {pagination.totalItems}
+                {t('stats.showing', { shown: filteredExpenses.length, total: pagination.totalItems })}
               </span>
             </>
           )}
         </div>
       </div>
 
-      {/* ── Records List ── */}
+      {/* Records List */}
       <div className="bg-base-200 border border-base-content/10 rounded-2xl overflow-hidden">
         {isLoading ? (
           <div className="flex items-center justify-center py-20">
@@ -268,12 +258,12 @@ export default function ExpenseRecordsPage() {
               </div>
             </div>
             <h3 className="text-xl font-black text-base-content tracking-tight mb-2">
-              {searchQuery ? 'No matching records' : 'No records found'}
+              {searchQuery ? t('search.noMatch') : t('search.noRecords')}
             </h3>
             <p className="text-sm font-medium text-base-content/50 max-w-sm mx-auto mb-8 leading-relaxed">
               {searchQuery
-                ? `We couldn't find any expenses matching "${searchQuery}". Try adjusting your filters or search term.`
-                : 'Your expense history is currently empty. Start logging expenses to see them organized here.'}
+                ? t('search.noMatchDesc', { query: searchQuery })
+                : t('search.noRecordsDesc')}
             </p>
             {!searchQuery && (
               <button
@@ -281,7 +271,7 @@ export default function ExpenseRecordsPage() {
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/30 hover:-translate-y-0.5"
               >
                 <Plus size={18} />
-                Add First Expense
+                {t('search.addFirst')}
               </button>
             )}
           </div>
@@ -291,7 +281,6 @@ export default function ExpenseRecordsPage() {
               const isCollapsed = collapsedMonths[group.key];
               return (
                 <div key={group.key}>
-                  {/* ── Month Header ── */}
                   <button
                     type="button"
                     onClick={() => toggleMonth(group.key)}
@@ -305,21 +294,20 @@ export default function ExpenseRecordsPage() {
                         {group.label}
                       </span>
                       <span className="text-[10px] font-bold text-primary/70 bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
-                        {group.items.length} {group.items.length === 1 ? 'record' : 'records'}
+                        {group.items.length} {group.items.length === 1 ? t('record') : t('records')}
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-base font-black text-primary">
-                        {group.total.toLocaleString()} <span className="text-xs font-bold opacity-60">EGP</span>
+                        {group.total.toLocaleString()} <span className="text-xs font-bold opacity-60">{t('common:currency')}</span>
                       </span>
                       <ChevronDown
                         size={18}
-                        className={`text-primary/60 transition-transform duration-200 ${isCollapsed ? '-rotate-90' : 'rotate-0'}`}
+                        className={`text-primary/60 transition-transform duration-200 ${isCollapsed ? '-rotate-90 rtl:rotate-90' : 'rotate-0'}`}
                       />
                     </div>
                   </button>
 
-                  {/* ── Month Items ── */}
                   <AnimatePresence initial={false}>
                     {!isCollapsed && (
                       <motion.div
@@ -341,16 +329,14 @@ export default function ExpenseRecordsPage() {
                                 animate={{ opacity: 1 }}
                                 className="flex items-center gap-4 px-6 py-4 hover:bg-base-100/50 transition-colors group"
                               >
-                                {/* Category Icon */}
                                 <div className={`w-10 h-10 rounded-xl ${config.bg} ${config.border} border flex items-center justify-center shrink-0`}>
                                   <CatIcon size={18} className={config.color} />
                                 </div>
 
-                                {/* Details */}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2 mb-0.5">
-                                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${config.badge}`}>
-                                      {exp.category}
+                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isRtl ? '' : 'uppercase'} ${config.badge}`}>
+                                      {t(`categories.${exp.category}`, exp.category)}
                                     </span>
                                     {exp.clinic_id?.name && (
                                       <span className="text-[10px] font-medium text-base-content/40 flex items-center gap-1">
@@ -364,30 +350,28 @@ export default function ExpenseRecordsPage() {
                                   </p>
                                   <p className="text-[11px] text-base-content/40 font-medium mt-0.5 flex items-center gap-1">
                                     <CalendarDays size={10} />
-                                    {new Date(exp.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                    {new Date(exp.date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}
                                   </p>
                                 </div>
 
-                                {/* Amount */}
-                                <div className="text-right shrink-0">
+                                <div className="text-end shrink-0">
                                   <p className="text-base font-black text-error">
-                                    {exp.amount.toLocaleString()} <span className="text-[10px] font-bold opacity-50">EGP</span>
+                                    {exp.amount.toLocaleString()} <span className="text-[10px] font-bold opacity-50">{t('common:currency')}</span>
                                   </p>
                                 </div>
 
-                                {/* Actions */}
                                 <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
                                   <button
                                     onClick={() => setEditModal(exp)}
                                     className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-                                    title="Edit"
+                                    title={t('actions.edit')}
                                   >
                                     <Pencil size={14} />
                                   </button>
                                   <button
                                     onClick={() => setDeleteConfirm(exp._id)}
                                     className="w-8 h-8 rounded-lg bg-error/10 text-error flex items-center justify-center hover:bg-error/20 transition-colors"
-                                    title="Delete"
+                                    title={t('actions.delete')}
                                   >
                                     <Trash2 size={14} />
                                   </button>
@@ -405,7 +389,6 @@ export default function ExpenseRecordsPage() {
           </div>
         )}
 
-        {/* Pagination */}
         {pagination.totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 p-4 border-t border-base-content/5">
             <button
@@ -413,7 +396,7 @@ export default function ExpenseRecordsPage() {
               onClick={() => setPage(page - 1)}
               className="px-4 py-2 rounded-xl text-xs font-bold border border-base-content/10 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-base-100 transition-colors"
             >
-              Prev
+              {t('pagination.prev')}
             </button>
             <div className="flex gap-1">
               {[...Array(pagination.totalPages)].map((_, i) => (
@@ -431,13 +414,12 @@ export default function ExpenseRecordsPage() {
               onClick={() => setPage(page + 1)}
               className="px-4 py-2 rounded-xl text-xs font-bold border border-base-content/10 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-base-100 transition-colors"
             >
-              Next
+              {t('pagination.next')}
             </button>
           </div>
         )}
       </div>
 
-      {/* ── Add Expense Modal ── */}
       <AnimatePresence>
         {addModal && (
           <ExpenseFormModal
@@ -447,7 +429,6 @@ export default function ExpenseRecordsPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Edit Expense Modal ── */}
       <AnimatePresence>
         {editModal && (
           <ExpenseFormModal
@@ -458,7 +439,6 @@ export default function ExpenseRecordsPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Delete Confirm Modal ── */}
       <AnimatePresence>
         {deleteConfirm && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -474,11 +454,11 @@ export default function ExpenseRecordsPage() {
               <div className="w-12 h-12 rounded-full bg-error/10 flex items-center justify-center mx-auto mb-4">
                 <Trash2 size={24} className="text-error" />
               </div>
-              <h3 className="font-bold text-lg mb-2">Remove Expense?</h3>
-              <p className="text-sm text-base-content/70 mb-6">This expense will be removed from your records and profit calculations.</p>
+              <h3 className="font-bold text-lg mb-2">{t('actions.removeExpense')}</h3>
+              <p className="text-sm text-base-content/70 mb-6">{t('messages.removeWarning')}</p>
               <div className="flex gap-3">
-                <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 rounded-xl font-semibold hover:bg-base-200 transition-colors text-base-content/70">Cancel</button>
-                <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 rounded-xl bg-error text-white font-semibold hover:bg-error/90 transition-colors">Remove</button>
+                <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 rounded-xl font-semibold hover:bg-base-200 transition-colors text-base-content/70">{t('common:actions.cancel')}</button>
+                <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 rounded-xl bg-error text-white font-semibold hover:bg-error/90 transition-colors">{t('actions.removeConfirmBtn')}</button>
               </div>
             </motion.div>
           </div>
@@ -488,10 +468,8 @@ export default function ExpenseRecordsPage() {
   );
 }
 
-// ════════════════════════════════════════════════
-//  ADD / EDIT EXPENSE MODAL
-// ════════════════════════════════════════════════
 function ExpenseFormModal({ clinics, expense, onClose }) {
+  const { t } = useTranslation(['expenses', 'common']);
   const isEdit = !!expense;
   const { mutate: createFn, isPending: isCreating } = useCreateExpense();
   const { mutate: updateFn, isPending: isUpdating } = useUpdateExpense();
@@ -512,9 +490,9 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
     e.preventDefault();
     setError('');
 
-    if (!clinicId) return setError('Please select a clinic');
-    if (!category) return setError('Please select a category');
-    if (!amount || Number(amount) <= 0) return setError('Please enter a valid amount greater than zero');
+    if (!clinicId) return setError(t('validation.selectClinic'));
+    if (!category) return setError(t('validation.selectCategory'));
+    if (!amount || Number(amount) <= 0) return setError(t('validation.validAmount'));
 
     const payload = {
       clinic_id: clinicId,
@@ -547,41 +525,37 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
         className="relative bg-base-100 rounded-2xl shadow-xl max-w-md w-full z-10 border border-neutral-light/50 overflow-hidden"
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-base-content/5">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-error/10 flex items-center justify-center">
               <Receipt size={18} className="text-error" />
             </div>
-            <h2 className="text-lg font-bold text-base-content">{isEdit ? 'Edit Expense' : 'Add Expense'}</h2>
+            <h2 className="text-lg font-bold text-base-content">{isEdit ? t('editExpense') : t('addExpense')}</h2>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-base-200 transition-colors text-base-content/50">
             <X size={18} />
           </button>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {/* Clinic */}
           <div className="space-y-1.5">
             <label className="text-sm font-bold text-base-content flex items-center gap-2">
-              <Building2 size={14} className="text-primary" /> Clinic
+              <Building2 size={14} className="text-primary" /> {t('form.clinic')}
             </label>
             <select
               value={clinicId}
               onChange={(e) => setClinicId(e.target.value)}
               className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             >
-              <option value="">Select clinic...</option>
+              <option value="">{t('form.selectClinic')}</option>
               {clinics.map((c) => (
                 <option key={c._id} value={c._id}>{c.name}</option>
               ))}
             </select>
           </div>
 
-          {/* Category */}
           <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content">Category</label>
+            <label className="text-sm font-bold text-base-content">{t('form.category')}</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {CATEGORIES.map((cat) => {
                 const config = CATEGORY_CONFIG[cat];
@@ -598,18 +572,17 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
                       }`}
                   >
                     <CatIcon size={20} />
-                    {cat}
+                    {t(`categories.${cat}`)}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Amount + Date */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-bold text-base-content flex items-center gap-2">
-                <DollarSign size={14} className="text-error" /> Amount
+                <DollarSign size={14} className="text-error" /> {t('form.amount')}
               </label>
               <div className="relative">
                 <input
@@ -620,14 +593,14 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
                   placeholder="0.00"
                   min="0"
                   step="0.01"
-                  className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 pl-10 pr-4 text-lg font-black text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                  className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 ps-14 pe-4 text-lg font-black text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 />
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-base-content/30">£</span>
+                <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-base-content/40">{t('common:currency')}</span>
               </div>
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-bold text-base-content flex items-center gap-2">
-                <CalendarDays size={14} className="text-amber-500" /> Date
+                <CalendarDays size={14} className="text-amber-500" /> {t('form.date')}
               </label>
               <input
                 type="date"
@@ -638,19 +611,19 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
             </div>
           </div>
 
-          {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content">Description <span className="text-base-content/30 font-medium">(optional)</span></label>
+            <label className="text-sm font-bold text-base-content">
+              {t('form.description')} <span className="text-base-content/30 font-medium">{t('form.optional')}</span>
+            </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              placeholder="What was this expense for?"
+              placeholder={t('form.descriptionPlaceholder')}
               className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
             />
           </div>
 
-          {/* Error */}
           {error && (
             <div className="flex items-center gap-2 text-error text-xs font-bold bg-error/5 p-3 rounded-xl">
               <AlertCircle size={14} />
@@ -658,14 +631,13 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
             </div>
           )}
 
-          {/* Actions */}
           <div className="flex gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
               className="flex-1 px-4 py-3 rounded-xl font-bold text-sm hover:bg-base-200 transition-colors text-base-content/60 border border-base-content/10"
             >
-              Cancel
+              {t('common:actions.cancel')}
             </button>
             <button
               type="submit"
@@ -673,7 +645,7 @@ function ExpenseFormModal({ clinics, expense, onClose }) {
               className="flex-1 px-4 py-3 rounded-xl bg-error text-white font-bold text-sm hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-error/20 flex items-center justify-center gap-2"
             >
               {isPending ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
-              {isEdit ? 'Update' : 'Add Expense'}
+              {isEdit ? t('form.update') : t('form.submit')}
             </button>
           </div>
         </form>

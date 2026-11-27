@@ -1,18 +1,16 @@
 import { useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Calendar,
   Clock,
-  User,
   Building2,
-  DollarSign,
   FileText,
   Tag,
   Plus,
   CheckCircle2,
-  XCircle,
   Trash2,
   Image,
   Phone,
@@ -42,15 +40,10 @@ const STATUS_BADGE = {
   'no-show': 'bg-amber-100 text-amber-700 border-amber-200',
 };
 
-const TYPE_LABELS = {
-  consultation: 'Consultation',
-  'follow-up': 'Follow-up',
-  procedure: 'Procedure',
-  emergency: 'Emergency',
-  other: 'Other',
-};
-
 export default function DayDetailPage() {
+  const { t, i18n } = useTranslation(['appointments', 'sessions', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
+  const dateLocale = isRtl ? 'ar-EG' : 'en-US';
   const { date } = useParams();
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
@@ -91,7 +84,7 @@ export default function DayDetailPage() {
   }, [appointments]);
 
   // Format the date for display
-  const displayDate = selectedDate.toLocaleDateString('en-US', {
+  const displayDate = selectedDate.toLocaleDateString(dateLocale, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -101,8 +94,8 @@ export default function DayDetailPage() {
   const formatTime = (timeStr) => {
     if (!timeStr) return '';
     const [hours, minutes] = timeStr.split(':');
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const hour = parseInt(hours, 10);
+    const ampm = hour >= 12 ? t('common:time.pm') : t('common:time.am');
     const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
     return `${displayHour}:${minutes} ${ampm}`;
   };
@@ -114,12 +107,12 @@ export default function DayDetailPage() {
 
     mutation.mutate(data, {
       onSuccess: () => {
-        toast.success(data.id ? 'Appointment updated' : 'Appointment booked');
+        toast.success(data.id ? t('toast.updated') : t('toast.created'));
         setModalOpen(false);
         setEditingAppointment(null);
       },
       onError: (err) => {
-        const msg = err?.response?.data?.message || 'Failed';
+        const msg = err?.response?.data?.message || t('toast.failed');
         if (err?.response?.status === 409) setConflictError(msg);
         else toast.error(msg);
       },
@@ -128,15 +121,15 @@ export default function DayDetailPage() {
 
   const handleStatusChange = (id, status) => {
     statusMutation.mutate({ id, status }, {
-      onSuccess: () => toast.success(`Marked as ${status}`),
-      onError: (err) => toast.error(err?.response?.data?.message || 'Failed'),
+      onSuccess: () => toast.success(t('toast.markedAs', { status: t(`statuses.${status}`, status) })),
+      onError: (err) => toast.error(err?.response?.data?.message || t('toast.failed')),
     });
   };
 
   const handleDelete = (id) => {
     deleteMutation.mutate(id, {
-      onSuccess: () => toast.success('Appointment deleted'),
-      onError: (err) => toast.error(err?.response?.data?.message || 'Failed'),
+      onSuccess: () => toast.success(t('toast.deleted')),
+      onError: (err) => toast.error(err?.response?.data?.message || t('toast.failed')),
     });
   };
 
@@ -147,10 +140,10 @@ export default function DayDetailPage() {
 
     createPatientMutation.mutate(payload, {
       onSuccess: (created) => {
-        toast.success(`Patient "${created.name}" created`);
+        toast.success(t('toast.patientCreated', { name: created.name }));
         callback(created);
       },
-      onError: (err) => toast.error(err?.response?.data?.message || 'Failed to create patient'),
+      onError: (err) => toast.error(err?.response?.data?.message || t('toast.createPatientError')),
     });
   };
 
@@ -190,7 +183,7 @@ export default function DayDetailPage() {
             onClick={() => navigate('/appointments')}
             className="flex items-center gap-1.5 text-sm text-primary hover:underline mb-2"
           >
-            <ArrowLeft size={16} /> Back to Calendar
+            <ArrowLeft size={16} className="rtl:rotate-180" /> {t('dayDetail.backToCalendar')}
           </button>
           <h1 className="text-xl sm:text-2xl font-bold text-base-content flex items-center gap-2">
             <Calendar size={24} className="text-primary" />
@@ -198,10 +191,10 @@ export default function DayDetailPage() {
           </h1>
           <p className="text-xs sm:text-sm text-base-content/70 mt-0.5">
             {isPast && !isToday
-              ? `${sessions.length} session${sessions.length !== 1 ? 's' : ''} completed`
+              ? t('dayDetail.sessionsCompleted', { count: sessions.length })
               : isToday
-                ? `${sessions.length} session${sessions.length !== 1 ? 's' : ''} done · ${activeAppointments.length} upcoming`
-                : `${activeAppointments.length} appointment${activeAppointments.length !== 1 ? 's' : ''} scheduled`
+                ? t('dayDetail.todaySummary', { sessions: sessions.length, upcoming: activeAppointments.length })
+                : t('dayDetail.appointmentsScheduled', { count: activeAppointments.length })
             }
           </p>
         </div>
@@ -209,7 +202,7 @@ export default function DayDetailPage() {
         {/* Only show "New Appointment" for today or future */}
         {(!isPast || isToday) && (
           <button onClick={openNewModal} className="btn btn-primary btn-sm gap-2">
-            <Plus size={16} /> New Appointment
+            <Plus size={16} /> {t('actions.newAppointment')}
           </button>
         )}
       </div>
@@ -219,7 +212,7 @@ export default function DayDetailPage() {
         <div className="space-y-3">
           <h2 className="text-base font-bold text-base-content flex items-center gap-2">
             <FileText size={18} className="text-primary" />
-            Clinical Sessions
+            {t('dayDetail.clinicalSessions')}
             {sessions.length > 0 && (
               <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
                 {sessions.length}
@@ -230,7 +223,7 @@ export default function DayDetailPage() {
           {sessions.length === 0 ? (
             <Card className="p-6 text-center">
               <FileText size={32} className="mx-auto mb-3 text-base-content/20" />
-              <p className="text-sm text-base-content/50">No sessions recorded on this day.</p>
+              <p className="text-sm text-base-content/50">{t('dayDetail.noSessions')}</p>
             </Card>
           ) : (
             sessions.map((session, idx) => (
@@ -249,7 +242,7 @@ export default function DayDetailPage() {
                           to={`/patients/${session.patient_id?._id}`}
                           className="font-bold text-base text-base-content hover:text-primary transition-colors"
                         >
-                          {session.patient_id?.name || 'Unknown Patient'}
+                          {session.patient_id?.name || t('unknownPatient')}
                         </Link>
                         {session.patient_id?.phone && (
                           <span className="text-xs text-base-content/40 flex items-center gap-1">
@@ -266,12 +259,12 @@ export default function DayDetailPage() {
                         )}
                         {(Array.isArray(session.treatment_category) ? session.treatment_category : session.treatment_category ? [session.treatment_category] : []).map((cat, i) => (
                           <span key={i} className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-md font-medium">
-                            {cat}
+                            {t(`sessions:defaultCategories.${cat}`, cat)}
                           </span>
                         ))}
                         {session.media_urls?.length > 0 && (
                           <span className="text-xs text-base-content/40 flex items-center gap-1">
-                            <Image size={10} /> {session.media_urls.length} photo{session.media_urls.length > 1 ? 's' : ''}
+                            <Image size={10} /> {t('dayDetail.photosCount', { count: session.media_urls.length })}
                           </span>
                         )}
                       </div>
@@ -285,12 +278,12 @@ export default function DayDetailPage() {
 
                     {/* Financial Summary */}
                     <div className="flex items-center gap-4 shrink-0">
-                      <div className="text-right">
+                      <div className="text-end">
                         <p className="text-sm font-bold text-base-content">
-                          {session.total_cost?.toLocaleString()} <span className="text-xs font-normal text-base-content/40">EGP</span>
+                          {session.total_cost?.toLocaleString()} <span className="text-xs font-normal text-base-content/40">{t('common:currency')}</span>
                         </p>
                         <p className="text-[10px] text-base-content/40">
-                          Paid: {session.amount_paid?.toLocaleString()} · Cut: {session.dentist_cut?.toLocaleString()}
+                          {t('dayDetail.paidLabel')}: {session.amount_paid?.toLocaleString()} · {t('dayDetail.cutLabel')}: {session.dentist_cut?.toLocaleString()}
                         </p>
                       </div>
                       {session.remaining_balance > 0 && (
@@ -311,7 +304,7 @@ export default function DayDetailPage() {
       <div className="space-y-3">
         <h2 className="text-base font-bold text-base-content flex items-center gap-2">
           <Clock size={18} className="text-primary" />
-          {isPast ? 'Past Appointments' : isToday ? 'Remaining Appointments' : 'Scheduled Appointments'}
+          {isPast ? t('dayDetail.pastAppointments') : isToday ? t('dayDetail.remainingAppointments') : t('dayDetail.scheduledAppointments')}
           {activeAppointments.length > 0 && (
             <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
               {activeAppointments.length}
@@ -323,7 +316,7 @@ export default function DayDetailPage() {
           <Card className="p-6 text-center">
             <Calendar size={32} className="mx-auto mb-3 text-base-content/20" />
             <p className="text-sm text-base-content/50">
-              {isPast ? 'No appointments were scheduled on this day.' : isToday ? 'No more appointments today.' : 'No appointments scheduled for this day.'}
+              {isPast ? t('dayDetail.noPastAppointments') : isToday ? t('dayDetail.noMoreToday') : t('dayDetail.noScheduledDay')}
             </p>
           </Card>
         ) : (
@@ -346,10 +339,10 @@ export default function DayDetailPage() {
                           to={`/patients/${apt.patient_id?._id}`}
                           className="font-bold text-base text-base-content hover:text-primary transition-colors"
                         >
-                          {apt.patient_id?.name || 'Unknown Patient'}
+                          {apt.patient_id?.name || t('unknownPatient')}
                         </Link>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${STATUS_BADGE[apt.status]}`}>
-                          {apt.status}
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${isRtl ? '' : 'uppercase'} ${STATUS_BADGE[apt.status]}`}>
+                          {t(`statuses.${apt.status}`, apt.status)}
                         </span>
                       </div>
 
@@ -364,7 +357,7 @@ export default function DayDetailPage() {
                           </span>
                         )}
                         <span className="text-xs px-2 py-0.5 bg-base-200 rounded-md font-medium text-base-content/50 flex items-center gap-1">
-                          <Tag size={10} /> {TYPE_LABELS[apt.type] || apt.type}
+                          <Tag size={10} /> {t(`types.${apt.type}`, apt.type)}
                         </span>
                       </div>
 
@@ -381,20 +374,20 @@ export default function DayDetailPage() {
                         }}
                         className="btn btn-xs btn-primary gap-1"
                       >
-                        <Plus size={12} /> Log Session
+                        <Plus size={12} /> {t('dayDetail.logSession')}
                       </button>
                       <button
                         onClick={() => openEditModal(apt)}
                         className="btn btn-xs btn-ghost"
                       >
-                        Edit
+                        {t('common:actions.edit')}
                       </button>
                       {apt.status === 'scheduled' && (
                         <button
                           onClick={() => handleStatusChange(apt._id, 'confirmed')}
                           className="btn btn-xs btn-success gap-1"
                         >
-                          <CheckCircle2 size={12} /> Confirm
+                          <CheckCircle2 size={12} /> {t('dayDetail.confirmBtn')}
                         </button>
                       )}
                       {(apt.status === 'scheduled' || apt.status === 'confirmed') && (
@@ -402,7 +395,7 @@ export default function DayDetailPage() {
                           onClick={() => handleStatusChange(apt._id, 'completed')}
                           className="btn btn-xs btn-ghost gap-1"
                         >
-                          <CheckCircle2 size={12} /> Done
+                          <CheckCircle2 size={12} /> {t('dayDetail.doneBtn')}
                         </button>
                       )}
                       <button
@@ -451,16 +444,16 @@ export default function DayDetailPage() {
       <Modal
         open={!!deleteConfirmId}
         onClose={() => setDeleteConfirmId(null)}
-        title="Delete Appointment"
+        title={t('delete.title')}
         size="sm"
       >
         <div className="space-y-4">
           <div className="flex items-start gap-3 text-error">
             <AlertTriangle size={24} className="shrink-0 mt-0.5" />
-            <p className="font-medium text-base-content">Are you sure you want to permanently delete this appointment?</p>
+            <p className="font-medium text-base-content">{t('dayDetail.deleteConfirmFull')}</p>
           </div>
           <p className="text-sm text-base-content/70">
-            This action cannot be undone. Note: If this was auto-generated from a clinical session, the original clinical session will not be deleted.
+            {t('dayDetail.deleteNote')}
           </p>
           <div className="flex justify-end gap-3 pt-4 border-t border-neutral-light/50">
             <button
@@ -468,7 +461,7 @@ export default function DayDetailPage() {
               onClick={() => setDeleteConfirmId(null)}
               disabled={deleteMutation.isPending}
             >
-              Cancel
+              {t('common:actions.cancel')}
             </button>
             <button
               className="btn btn-error"
@@ -478,7 +471,7 @@ export default function DayDetailPage() {
               }}
               disabled={deleteMutation.isPending}
             >
-              {deleteMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : 'Yes, Delete'}
+              {deleteMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : t('dayDetail.yesDelete')}
             </button>
           </div>
         </div>

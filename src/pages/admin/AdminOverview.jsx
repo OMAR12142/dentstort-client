@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Users, CalendarClock, ShieldCheck, DollarSign, TrendingUp } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   PieChart,
   Pie,
@@ -47,20 +48,23 @@ function WrappedLegend({ payload }) {
 }
 
 // ── Custom tooltip ──
-function CustomTooltip({ active, payload }) {
+function CustomTooltip({ active, payload, t }) {
   if (!active || !payload?.length) return null;
   const { name, value } = payload[0];
   return (
     <div className="bg-base-200 border border-neutral-light rounded-lg px-3 py-2 shadow-lg text-sm">
       <p className="font-semibold text-base-content">{name}</p>
       <p className="text-base-content/70">
-        {value} patient{value !== 1 ? 's' : ''}
+        {t('overview.patientsCount', { count: value })}
       </p>
     </div>
   );
 }
 
 export default function AdminOverview() {
+  const { t, i18n } = useTranslation(['admin', 'common']);
+  const isRtl = i18n.dir() === 'rtl';
+  const locale = i18n.language === 'ar' ? 'ar-EG' : 'en-EG';
   const { data: stats, isLoading: isStatsLoading, isError: isStatsError, error: statsError } = useAdminStats();
   const { data: revenue, isLoading: isRevLoading } = useRevenueStats();
 
@@ -69,7 +73,7 @@ export default function AdminOverview() {
   const error = statsError;
 
   const fmt = (n) =>
-    new Intl.NumberFormat('en-EG', {
+    new Intl.NumberFormat(locale, {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(n || 0);
@@ -97,10 +101,10 @@ export default function AdminOverview() {
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <ShieldCheck size={48} className="text-error mb-4" />
         <h2 className="text-xl font-bold text-base-content mb-2">
-          Failed to load stats
+          {t('overview.failedToLoad')}
         </h2>
         <p className="text-sm text-base-content/60 max-w-md">
-          {error?.response?.data?.message || error?.message || 'Something went wrong.'}
+          {error?.response?.data?.message || error?.message || t('common:errors.generic')}
         </p>
       </div>
     );
@@ -108,27 +112,27 @@ export default function AdminOverview() {
 
   // ── Map insurance data for Recharts ──────────
   const insuranceData = (stats?.insuranceDistribution || []).map((item) => ({
-    name: item.insuranceCompany || item._id || 'Unknown',
+    name: item.insuranceCompany || item._id || t('overview.unknown'),
     value: item.patientCount || item.count || 0,
   }));
 
   const kpiCards = [
     {
-      label: 'Total Dentists',
+      label: t('overview.totalDentists'),
       value: stats?.totalDentists ?? 0,
       icon: Users,
       color: 'text-sky-500',
       bg: 'bg-sky-50 dark:bg-sky-500/10',
     },
     {
-      label: 'Total Patients',
+      label: t('overview.totalPatients'),
       value: stats?.totalPatients ?? 0,
       icon: Users,
       color: 'text-emerald-500',
       bg: 'bg-emerald-50 dark:bg-emerald-500/10',
     },
     {
-      label: 'Total Sessions',
+      label: t('overview.totalSessions'),
       value: stats?.totalSessions ?? 0,
       icon: CalendarClock,
       color: 'text-violet-500',
@@ -138,15 +142,15 @@ export default function AdminOverview() {
 
   const financialCards = [
     {
-      label: 'Total Revenue',
-      value: `${fmt(revenue?.global?.totalRevenue)} EGP`,
+      label: t('overview.totalRevenue'),
+      value: `${fmt(revenue?.global?.totalRevenue)} ${t('common:currency')}`,
       icon: DollarSign,
       color: 'text-primary',
       bg: 'bg-primary/10',
     },
     {
-      label: 'Total Collected',
-      value: `${fmt(revenue?.global?.totalPaid)} EGP`,
+      label: t('overview.totalCollected'),
+      value: `${fmt(revenue?.global?.totalPaid)} ${t('common:currency')}`,
       icon: TrendingUp,
       color: 'text-success',
       bg: 'bg-success/10',
@@ -158,10 +162,10 @@ export default function AdminOverview() {
       {/* ── Header ── */}
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-base-content">
-          Platform Overview
+          {t('overview.platformOverview')}
         </h1>
         <p className="text-xs sm:text-sm text-base-content/70 mt-0.5">
-          Real-time platform-wide statistics.
+          {t('overview.subtitle')}
         </p>
       </div>
 
@@ -185,7 +189,7 @@ export default function AdminOverview() {
                   </div>
                 </div>
                 <p className="text-2xl sm:text-3xl font-bold text-base-content">
-                  {typeof kpi.value === 'number' ? kpi.value.toLocaleString() : kpi.value}
+                  {typeof kpi.value === 'number' ? kpi.value.toLocaleString(locale) : kpi.value}
                 </p>
                 <p className="text-xs sm:text-sm text-base-content/70 mt-1">
                   {kpi.label}
@@ -207,7 +211,7 @@ export default function AdminOverview() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: (idx + 3) * 0.08 }}
             >
-              <Card className="hover:border-primary/40 transition-colors p-4 sm:p-5 border-l-4 border-l-primary">
+              <Card className="hover:border-primary/40 transition-colors p-4 sm:p-5 border-s-4 border-s-primary">
                 <div className="flex items-center gap-4">
                   <div
                     className={`w-10 h-10 sm:w-12 sm:h-12 rounded-lg ${kpi.bg} flex items-center justify-center shrink-0`}
@@ -215,7 +219,7 @@ export default function AdminOverview() {
                     <Icon size={20} className={kpi.color} />
                   </div>
                   <div>
-                    <p className="text-xs sm:text-sm text-base-content/60 uppercase font-semibold tracking-wider">
+                    <p className={`text-xs sm:text-sm text-base-content/60 font-semibold ${isRtl ? '' : 'uppercase tracking-wider'}`}>
                       {kpi.label}
                     </p>
                     <p className="text-xl sm:text-2xl font-black text-base-content mt-0.5">
@@ -237,13 +241,13 @@ export default function AdminOverview() {
       >
         <Card className="p-4 sm:p-6">
           <h2 className="text-base sm:text-lg font-bold text-base-content mb-4 sm:mb-6">
-            Insurance Distribution
+            {t('overview.insuranceDistribution')}
           </h2>
 
           {insuranceData.length === 0 ? (
             <div className="text-center py-12 text-base-content/60">
               <ShieldCheck size={40} className="mx-auto mb-3 opacity-30" />
-              <p className="text-sm">No insurance data available yet.</p>
+              <p className="text-sm">{t('overview.noInsuranceData')}</p>
             </div>
           ) : (
             <div className="w-full h-72 sm:h-80">
@@ -267,7 +271,7 @@ export default function AdminOverview() {
                       />
                     ))}
                   </Pie>
-                  <Tooltip content={<CustomTooltip />} />
+                  <Tooltip content={(props) => <CustomTooltip {...props} t={t} />} />
                   <Legend content={<WrappedLegend />} />
                 </PieChart>
               </ResponsiveContainer>

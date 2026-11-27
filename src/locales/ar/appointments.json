@@ -16,9 +16,13 @@
     "selectClinic": "اختر عيادة"
   },
   "legend": {
+    "past": "المواعيد السابقة",
+    "upcoming": "المواعيد القادمة",
     "future": "المواعيد القادمة",
     "today": "اليوم"
   },
+  "unknownPatient": "مريض غير معروف",
+  "apptShort": "موعد",
   "fields": {
     "patient": "المريض",
     "newPatient": "مريض جديد",
@@ -39,7 +43,33 @@
   "dayDetail": {
     "title": "مواعيد يوم",
     "noAppointments": "لا توجد مواعيد في هذا اليوم",
-    "backToCalendar": "العودة للتقويم"
+    "backToCalendar": "العودة للتقويم",
+    "sessionsCompleted": "تم إتمام {{count}} جلسة",
+    "sessionsCompleted_one": "تم إتمام جلسة واحدة",
+    "sessionsCompleted_other": "تم إتمام {{count}} جلسات",
+    "todaySummary": "تم إتمام {{sessions}} جلسة · {{upcoming}} مواعيد قادمة",
+    "appointmentsScheduled": "{{count}} مواعيد مجدولة",
+    "appointmentsScheduled_one": "موعد واحد مجدول",
+    "appointmentsScheduled_other": "{{count}} مواعيد مجدولة",
+    "clinicalSessions": "الجلسات العلاجية",
+    "noSessions": "لا توجد جلسات مسجلة في هذا اليوم.",
+    "photosCount": "{{count}} صور",
+    "photosCount_one": "صورة واحدة",
+    "photosCount_other": "{{count}} صور",
+    "paidLabel": "المدفوع",
+    "cutLabel": "العمولة",
+    "pastAppointments": "المواعيد السابقة",
+    "remainingAppointments": "المواعيد المتبقية",
+    "scheduledAppointments": "المواعيد المجدولة",
+    "noPastAppointments": "لم تكن هناك مواعيد مجدولة في هذا اليوم.",
+    "noMoreToday": "لا توجد مواعيد أخرى اليوم.",
+    "noScheduledDay": "لا توجد مواعيد مجدولة لهذا اليوم.",
+    "logSession": "تسجيل جلسة",
+    "confirmBtn": "تأكيد",
+    "doneBtn": "تم",
+    "deleteConfirmFull": "هل أنت متأكد من حذف هذا الموعد نهائياً؟",
+    "deleteNote": "لا يمكن التراجع عن هذا الإجراء. ملاحظة: إذا تم إنشاء هذا الموعد تلقائياً من جلسة علاجية، فلن يتم حذف الجلسة الأصلية.",
+    "yesDelete": "نعم، احذف"
   },
   "form": {
     "patient": "المريض",
@@ -79,12 +109,17 @@
     "success": "تم حذف الموعد بنجاح"
   },
   "toast": {
-    "created": "تم إنشاء الموعد بنجاح",
+    "created": "تم حجز الموعد بنجاح",
     "updated": "تم تحديث الموعد بنجاح",
     "deleted": "تم حذف الموعد بنجاح",
     "statusUpdated": "تم تحديث حالة الموعد",
+    "markedAs": "تم التحديث إلى {{status}}",
     "createError": "فشل في إنشاء الموعد",
-    "updateError": "فشل في تحديث الموعد"
+    "updateError": "فشل في تحديث الموعد",
+    "bookError": "فشل حجز الموعد",
+    "patientCreated": "تم إضافة المريض \"{{name}}\"",
+    "createPatientError": "فشل في إضافة المريض",
+    "failed": "فشلت العملية"
   },
   "calendar": {
     "today": "اليوم",

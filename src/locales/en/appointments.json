@@ -16,9 +16,13 @@
     "selectClinic": "Select clinic"
   },
   "legend": {
+    "past": "Past Appointments",
+    "upcoming": "Upcoming Appointments",
     "future": "Future Appointments",
     "today": "Today"
   },
+  "unknownPatient": "Unknown Patient",
+  "apptShort": "Appt",
   "fields": {
     "patient": "Patient",
     "newPatient": "New Patient",
@@ -39,7 +43,33 @@
   "dayDetail": {
     "title": "Appointments for",
     "noAppointments": "No appointments on this day",
-    "backToCalendar": "Back to Calendar"
+    "backToCalendar": "Back to Calendar",
+    "sessionsCompleted": "{{count}} session completed",
+    "sessionsCompleted_one": "{{count}} session completed",
+    "sessionsCompleted_other": "{{count}} sessions completed",
+    "todaySummary": "{{sessions}} done · {{upcoming}} upcoming",
+    "appointmentsScheduled": "{{count}} appointment scheduled",
+    "appointmentsScheduled_one": "{{count}} appointment scheduled",
+    "appointmentsScheduled_other": "{{count}} appointments scheduled",
+    "clinicalSessions": "Clinical Sessions",
+    "noSessions": "No sessions recorded on this day.",
+    "photosCount": "{{count}} photo",
+    "photosCount_one": "{{count}} photo",
+    "photosCount_other": "{{count}} photos",
+    "paidLabel": "Paid",
+    "cutLabel": "Cut",
+    "pastAppointments": "Past Appointments",
+    "remainingAppointments": "Remaining Appointments",
+    "scheduledAppointments": "Scheduled Appointments",
+    "noPastAppointments": "No appointments were scheduled on this day.",
+    "noMoreToday": "No more appointments today.",
+    "noScheduledDay": "No appointments scheduled for this day.",
+    "logSession": "Log Session",
+    "confirmBtn": "Confirm",
+    "doneBtn": "Done",
+    "deleteConfirmFull": "Are you sure you want to permanently delete this appointment?",
+    "deleteNote": "This action cannot be undone. Note: If this was auto-generated from a clinical session, the original clinical session will not be deleted.",
+    "yesDelete": "Yes, Delete"
   },
   "form": {
     "patient": "Patient",
@@ -79,12 +109,17 @@
     "success": "Appointment deleted successfully"
   },
   "toast": {
-    "created": "Appointment created successfully",
-    "updated": "Appointment updated successfully",
-    "deleted": "Appointment deleted successfully",
+    "created": "Appointment booked",
+    "updated": "Appointment updated",
+    "deleted": "Appointment deleted",
     "statusUpdated": "Appointment status updated",
+    "markedAs": "Marked as {{status}}",
     "createError": "Failed to create appointment",
-    "updateError": "Failed to update appointment"
+    "updateError": "Failed to update appointment",
+    "bookError": "Failed to book appointment",
+    "patientCreated": "Patient \"{{name}}\" created",
+    "createPatientError": "Failed to create patient",
+    "failed": "Operation failed"
   },
   "calendar": {
     "today": "Today",

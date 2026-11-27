@@ -1,14 +1,17 @@
+import { useTranslation } from 'react-i18next';
+
 /**
  * PublicPortfolioSkeleton — Layout-matched loading state for PublicPortfolioPage
  * aligning with the compact PublicPortfolioHeader, PublicPortfolioInfo,
  * and PublicCaseShowcase proportions in both Light Mode and Dark Mode.
  */
 export default function PublicPortfolioSkeleton() {
+  const { t } = useTranslation('portfolio');
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading portfolio..."
+      aria-label={t('public.loadingPortfolio', 'Loading portfolio...')}
       className="bg-base-100 min-h-screen pb-8 font-sans animate-pulse"
     >
       {/* 1. Profile Header Skeleton (Cover Banner + Overlapping Avatar + Identity & Stat Pills) */}

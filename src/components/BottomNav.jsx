@@ -2,17 +2,19 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Users, Building2, Receipt, Briefcase, BarChart3 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 
 const navItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/patients', icon: Users, label: 'Patients' },
-  { to: '/clinics', icon: Building2, label: 'Clinics' },
-  { to: '/analytics', icon: BarChart3, label: 'Earnings' },
-  { to: '/expenses', icon: Receipt, label: 'Expenses' },
-  { to: '/portfolio/manage', icon: Briefcase, label: 'Portfolio' },
+  { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
+  { to: '/patients', icon: Users, labelKey: 'nav.patients' },
+  { to: '/clinics', icon: Building2, labelKey: 'nav.clinics' },
+  { to: '/analytics', icon: BarChart3, labelKey: 'nav.earnings' },
+  { to: '/expenses', icon: Receipt, labelKey: 'nav.expenses' },
+  { to: '/portfolio/manage', icon: Briefcase, labelKey: 'nav.portfolio' },
 ];
 
 export default function BottomNav() {
+  const { t } = useTranslation('common');
   const location = useLocation();
 
   return (
@@ -30,7 +32,7 @@ export default function BottomNav() {
             >
               <div className={`flex flex-col items-center justify-center transition-colors duration-200 ${isActive ? 'text-primary' : 'text-base-content/50 hover:text-base-content/80'}`}>
                 <item.icon size={22} className={`mb-1 transition-transform ${isActive ? 'scale-110' : 'scale-100'}`} />
-                <span className="text-[10px] font-semibold">{item.label}</span>
+                <span className="text-[10px] font-semibold">{t(item.labelKey)}</span>
               </div>
               
               {/* Active Indicator Dot */}

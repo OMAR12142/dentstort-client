@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
 import { Trash2, Plus, AlertCircle, Building2, MapPin, Percent, DollarSign, CalendarDays } from 'lucide-react';
 import Modal from './Modal';
 import { useCreateClinic, useUpdateClinic } from '../hooks/useClinics';
@@ -9,22 +10,23 @@ import toast from 'react-hot-toast';
 
 const daysOfWeek = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
-const schema = z.object({
-  name: z.string().min(1, 'Clinic name is required'),
-  address: z.string().optional(),
-  default_commission_percentage: z.coerce
-    .number({ invalid_type_error: 'Commission is required' })
-    .min(0, 'Must be 0-100')
-    .max(100, 'Must be 0-100'),
-});
-
 export default function AddClinicModal({ open, onClose, clinic = null, fixedSalary = null }) {
+  const { t } = useTranslation(['clinics', 'common']);
   const { mutateAsync: createClinicAsync, isPending: isCreating } = useCreateClinic();
   const { mutateAsync: updateClinicAsync, isPending: isUpdating } = useUpdateClinic();
-  
+
   const { mutateAsync: createFixedSalaryAsync } = useCreateFixedSalary();
   const { mutateAsync: updateFixedSalaryAsync } = useUpdateFixedSalary();
   const { mutateAsync: deleteFixedSalaryAsync } = useDeleteFixedSalary();
+
+  const schema = useMemo(() => z.object({
+    name: z.string().min(1, t('validation.nameRequired')),
+    address: z.string().optional(),
+    default_commission_percentage: z.coerce
+      .number({ invalid_type_error: t('validation.commissionRequired') })
+      .min(0, t('validation.commissionRange'))
+      .max(100, t('validation.commissionRange')),
+  }), [t]);
 
   const isPending = isCreating || isUpdating;
 
@@ -35,7 +37,7 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
     default_commission_percentage: '',
   });
   const [workingDays, setWorkingDays] = useState([]);
-  
+
   const [hasFixedSalary, setHasFixedSalary] = useState(false);
   const [fixedSalaryAmount, setFixedSalaryAmount] = useState('');
   const [fixedSalaryDay, setFixedSalaryDay] = useState('');
@@ -49,7 +51,6 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
           address: clinic.address || '',
           default_commission_percentage: clinic.default_commission_percentage ?? '',
         });
-        // clone workingDays array so edits don't directly mutate state props
         setWorkingDays(clinic.working_days ? JSON.parse(JSON.stringify(clinic.working_days)) : []);
 
         if (fixedSalary) {
@@ -108,11 +109,11 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
     if (hasFixedSalary) {
       const amt = Number(fixedSalaryAmount);
       if (!fixedSalaryAmount || isNaN(amt) || amt <= 0) {
-        errs.fixedSalaryAmount = 'Valid amount > 0 is required';
+        errs.fixedSalaryAmount = t('validation.validAmountRequired');
       }
       const day = Number(fixedSalaryDay);
       if (!fixedSalaryDay || isNaN(day) || day < 1 || day > 28) {
-        errs.fixedSalaryDay = 'Day must be between 1 and 28';
+        errs.fixedSalaryDay = t('validation.dayBetween1And28');
       }
     }
 
@@ -135,10 +136,10 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
       }
 
       const clinicId = savedClinic?._id || clinic?._id;
-      
+
       if (hasFixedSalary && fixedSalaryAmount && fixedSalaryDay) {
         if (fixedSalary) {
-          await updateFixedSalaryAsync({ id: fixedSalary._id, data: { amount: fixedSalaryAmount, salary_day: fixedSalaryDay }});
+          await updateFixedSalaryAsync({ id: fixedSalary._id, data: { amount: fixedSalaryAmount, salary_day: fixedSalaryDay } });
         } else if (clinicId) {
           await createFixedSalaryAsync({ clinic_id: clinicId, amount: fixedSalaryAmount, salary_day: fixedSalaryDay });
         }
@@ -155,25 +156,25 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
       onClose();
     } catch (err) {
       console.error('Submission error:', err);
-      toast.error(err.response?.data?.message || err.message || 'Failed to save changes.');
+      toast.error(err.response?.data?.message || err.message || t('toast.createError'));
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={clinic ? "Edit Clinic" : "Add Clinic"} size="lg">
+    <Modal open={open} onClose={onClose} title={clinic ? t('editClinic') : t('addClinic')} size="lg">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {/* Clinic Name */}
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <Building2 size={14} className="text-primary" />
-            Clinic Name <span className="text-error">*</span>
+            {t('fields.clinicName')} <span className="text-error">*</span>
           </label>
           <input
             name="name"
             value={formData.name}
             onChange={handleInputChange}
             className={`input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all ${errors.name ? 'border-error focus:border-error focus:ring-error' : ''}`}
-            placeholder="Bright Smile Dental"
+            placeholder={t('fields.namePlaceholder')}
           />
           {errors.name && (
             <div className="flex items-center gap-1.5 text-xs text-error mt-1.5">
@@ -187,14 +188,14 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <MapPin size={14} className="text-primary/60" />
-            Address
+            {t('fields.address')}
           </label>
           <input
             name="address"
             value={formData.address}
             onChange={handleInputChange}
             className="input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-            placeholder="123 Main St, Cairo"
+            placeholder={t('fields.addressPlaceholder')}
           />
         </motion.div>
 
@@ -202,7 +203,7 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
           <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
             <Percent size={14} className="text-primary/60" />
-            Commission Percentage <span className="text-error">*</span>
+            {t('fields.commissionPercentage')} <span className="text-error">*</span>
           </label>
           <input
             name="default_commission_percentage"
@@ -215,8 +216,8 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
           />
           {errors.default_commission_percentage && (
             <div className="flex items-center gap-1.5 text-xs text-error mt-1.5">
-               <AlertCircle size={14} />
-               {errors.default_commission_percentage}
+              <AlertCircle size={14} />
+              {errors.default_commission_percentage}
             </div>
           )}
         </motion.div>
@@ -224,20 +225,20 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
         {/* Fixed Salary Section */}
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }} className="bg-base-200/50 p-3 rounded-xl border border-neutral-light/50">
           <label className="flex items-center gap-2 cursor-pointer mb-2">
-            <input 
-              type="checkbox" 
-              className="checkbox checkbox-sm checkbox-primary" 
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm checkbox-primary"
               checked={hasFixedSalary}
               onChange={(e) => setHasFixedSalary(e.target.checked)}
             />
-            <span className="text-sm font-bold text-base-content">Add Fixed Salary</span>
+            <span className="text-sm font-bold text-base-content">{t('fields.addFixedSalary')}</span>
           </label>
-          
+
           {hasFixedSalary && (
             <div className="grid grid-cols-2 gap-3 mt-3 animate-in fade-in slide-in-from-top-2 duration-200">
               <div>
                 <label className="label text-xs font-semibold text-base-content/80 flex items-center gap-1.5 pt-0">
-                  <DollarSign size={12} className="text-success" /> Amount (EGP)
+                  <DollarSign size={12} className="text-success" /> {t('fields.amountEgp')}
                 </label>
                 <input
                   type="number"
@@ -258,7 +259,7 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
               </div>
               <div>
                 <label className="label text-xs font-semibold text-base-content/80 flex items-center gap-1.5 pt-0">
-                  <CalendarDays size={12} className="text-primary" /> Salary Day (1-28)
+                  <CalendarDays size={12} className="text-primary" /> {t('fields.salaryDay')}
                 </label>
                 <input
                   type="number"
@@ -292,7 +293,7 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
         >
           <div className="flex items-center justify-between mb-4">
             <label className="text-sm font-semibold text-base-content/80">
-              Working Days <span className="text-xs text-base-content/50">(Optional)</span>
+              {t('fields.workingDays')} <span className="text-xs text-base-content/50">{t('optional')}</span>
             </label>
             <button
               type="button"
@@ -300,13 +301,13 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
               className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition-colors"
             >
               <Plus size={14} />
-              Add Day/Shift
+              {t('actions.addDayShift')}
             </button>
           </div>
 
           {workingDays.length === 0 ? (
             <p className="text-xs text-base-content/60 italic">
-              No working days added yet. Click "Add Day/Shift" to set your clinic hours.
+              {t('messages.noWorkingDays')}
             </p>
           ) : (
             <div className="space-y-3">
@@ -325,7 +326,7 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
                     className="select select-bordered select-sm rounded-lg w-full sm:w-40"
                   >
                     {daysOfWeek.map((day) => (
-                      <option key={day} value={day}>{day}</option>
+                      <option key={day} value={day}>{t(`days.${day.toLowerCase()}`, day)}</option>
                     ))}
                   </select>
 
@@ -336,7 +337,7 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
                       onChange={(e) => handleShiftChange(idx, 'start_time', e.target.value)}
                       className="input input-bordered input-sm rounded-lg w-full sm:w-28"
                     />
-                    <span className="text-xs font-medium text-base-content/50 shrink-0">to</span>
+                    <span className="text-xs font-medium text-base-content/50 shrink-0">{t('to')}</span>
                   </div>
 
                   <input
@@ -349,8 +350,8 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
                   <button
                     type="button"
                     onClick={() => handleRemoveShift(idx)}
-                    className="p-2 text-base-content/40 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors shrink-0 ml-auto sm:ml-0"
-                    title="Remove shift"
+                    className="p-2 text-base-content/40 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors shrink-0 ms-auto sm:ms-0"
+                    title={t('actions.removeShift')}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -368,14 +369,14 @@ export default function AddClinicModal({ open, onClose, clinic = null, fixedSala
           className="flex gap-3 pt-4"
         >
           <button type="button" onClick={onClose} className="btn btn-ghost rounded-lg flex-1">
-            Cancel
+            {t('common:actions.cancel')}
           </button>
           <button
             type="submit"
             disabled={isPending}
             className="btn rounded-lg text-white border-0 bg-primary flex-1"
           >
-            {isPending ? <span className="loading loading-spinner loading-sm" /> : (clinic ? 'Save Changes' : 'Save Clinic')}
+            {isPending ? <span className="loading loading-spinner loading-sm" /> : (clinic ? t('actions.saveChanges') : t('actions.saveClinic'))}
           </button>
         </motion.div>
       </form>

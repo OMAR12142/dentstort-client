@@ -1,13 +1,13 @@
 {
   "seo": {
     "title": "Management Software for Dentists",
-    "description": "The all-in-one SaaS platform for modern dentists. Manage patient records, clinical sessions, and earnings with ease."
+    "description": "The all-in-one platform for modern dentists. Manage patient records, clinical sessions, and earnings with ease."
   },
   "hero": {
     "badge": "Helping 100+ Dentists to Grow",
     "titlePrefix": "Your Entire Dental Story,",
     "titleSuffix": "In One Place.",
-    "subtitle": "DentStory is the all-in-one clinical  designed for Dentists. Manage patients, analyze revenue, and showcase your portfolio.",
+    "subtitle": "The all-in-one platform to manage your clinic—from patients and revenue to documenting your cases and building a professional portfolio with your own custom link.",
     "ctaDashboard": "Go to Dashboard",
     "ctaRegister": "Start Your Dental Story",
     "downloadApp": "Download Now",
@@ -40,6 +40,17 @@
     "titleGradient": "in Action",
     "subtitle": "Watch this quick demo to see how easy it is to manage your clinics, patients, portfolio, and financial records all in one place.",
     "videoTitle": "DentStory Demo Video"
+  },
+  "ourDoctors": {
+    "badge": "LIVE PORTFOLIOS",
+    "title": "Part of the DentStory Family",
+    "subtitle": "Meet the dentists who chose DentStory to showcase their cases, document their professional journey, and share their work with the world.",
+    "verifiedBadge": "Verified Portfolio",
+    "documentedCases": "{{count}} Documented Cases",
+    "documentedCases_one": "{{count}} Documented Case",
+    "viewPortfolio": "View Portfolio",
+    "claimQuestion": "Are you a dentist?",
+    "claimCta": "Claim your custom portfolio link"
   },
   "portfolioShowcase": {
     "badge": "Public Doctor Portfolio",

@@ -111,12 +111,20 @@
   },
   "actions": {
     "viewRecords": "View All Records",
+    "viewAllRecordsCount": "View All {{count}} Records",
+    "backToExpenses": "Back to Expenses",
     "addExpense": "Add Expense",
     "removeExpense": "Remove Expense?",
+    "removeConfirmBtn": "Remove",
     "edit": "Edit",
     "delete": "Delete"
   },
+  "validation": {
+    "selectClinic": "Please select a clinic",
+    "selectCategory": "Please select a category",
+    "validAmount": "Please enter a valid amount greater than zero"
+  },
   "messages": {
-    "removeWarning": "This expense will be removed from your records."
+    "removeWarning": "This expense will be removed from your records and profit calculations."
   }
 }

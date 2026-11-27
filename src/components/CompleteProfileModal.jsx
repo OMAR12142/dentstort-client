@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import { Phone, AlertCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useUpdateProfile } from '../hooks/useAuth';
 
 export default function CompleteProfileModal({ open, onClose }) {
+  const { t } = useTranslation(['profile', 'common']);
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
   const { mutate, isPending } = useUpdateProfile();
@@ -11,12 +13,12 @@ export default function CompleteProfileModal({ open, onClose }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!phone.trim()) {
-      setError('Phone number is required');
+      setError(t('profile:completeProfile.phoneRequired'));
       return;
     }
     
     if (phone.trim().length < 8) {
-      setError('Please enter a valid phone number');
+      setError(t('profile:completeProfile.validPhone'));
       return;
     }
 
@@ -27,17 +29,17 @@ export default function CompleteProfileModal({ open, onClose }) {
           onClose();
         },
         onError: (err) => {
-          setError(err.response?.data?.message || 'Failed to update profile');
+          setError(err.response?.data?.message || t('profile:completeProfile.updateFailed'));
         }
       }
     );
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Complete Your Profile" size="sm">
+    <Modal open={open} onClose={onClose} title={t('profile:completeProfile.title')} size="sm">
       <div className="p-1">
         <p className="text-sm text-base-content/70 mb-4">
-          Please add your phone number to complete your registration. This helps us secure your account and improve your experience.
+          {t('profile:completeProfile.message')}
         </p>
 
         {error && (
@@ -50,10 +52,10 @@ export default function CompleteProfileModal({ open, onClose }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-base-content/80 mb-1">
-              Phone Number <span className="text-error">*</span>
+              {t('profile:phone')} <span className="text-error">*</span>
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none">
                 <Phone size={14} className="text-base-content/40" />
               </div>
               <input
@@ -63,8 +65,8 @@ export default function CompleteProfileModal({ open, onClose }) {
                   setPhone(e.target.value);
                   if (error) setError('');
                 }}
-                placeholder="+20 1xx xxx xxxx"
-                className="input input-bordered w-full pl-10 rounded-lg bg-base-200 border-neutral-light focus:border-primary focus:ring-1 focus:ring-primary transition-colors text-xs h-10"
+                placeholder={t('profile:phoneExamplePlaceholder')}
+                className="input input-bordered w-full ps-10 rounded-lg bg-base-200 border-neutral-light focus:border-primary focus:ring-1 focus:ring-primary transition-colors text-xs h-10"
                 autoFocus
               />
             </div>
@@ -77,14 +79,14 @@ export default function CompleteProfileModal({ open, onClose }) {
               disabled={isPending}
               className="btn btn-ghost text-xs"
             >
-              Cancel
+              {t('common:actions.cancel')}
             </button>
             <button
               type="submit"
               disabled={isPending}
               className="btn bg-primary hover:bg-primary/90 text-white border-0 text-xs shadow-none"
             >
-              {isPending ? <span className="loading loading-spinner loading-xs" /> : 'Save Phone Number'}
+              {isPending ? <span className="loading loading-spinner loading-xs" /> : t('profile:completeProfile.savePhone')}
             </button>
           </div>
         </form>

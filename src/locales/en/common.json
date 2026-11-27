@@ -12,7 +12,12 @@
     "howToUse": "How to Use",
     "howItWorks": "How it Works",
     "features": "Features",
+    "doctorPortfolio": "Doctor Portfolio",
     "support": "Support"
+  },
+  "theme": {
+    "switchToLight": "Switch to Light Mode",
+    "switchToDark": "Switch to Dark Mode"
   },
   "actions": {
     "save": "Save",
@@ -59,7 +64,9 @@
     "skipTour": "Skip Tour",
     "letsGo": "Let's Go!",
     "remove": "Remove",
-    "gotIt": "Got it!"
+    "gotIt": "Got it!",
+    "getStartedFree": "Get Started for Free",
+    "toggleMenu": "Toggle navigation menu"
   },
   "iosInstall": {
     "title": "Install on iPhone/iPad",
@@ -182,15 +189,34 @@
     "step4Desc": "Upload X-Rays and Before/After photos in the Portfolio section. You need to create a patient first before assigning photos.",
     "step5Title": "Step 5: Track Your Earnings",
     "step5Desc": "Your dashboard and analytics are fully automated! Watch your Net Profit grow based on the sessions and expenses you log.",
-    "allSet": "You're all set! 🎉"
+    "allSet": "You're all set! 🎉",
+    "stepCounter": "{{step}} of {{total}}",
+    "closeTour": "Close tour",
+    "goToStep": "Go to step {{step}}"
+  },
+  "lightbox": {
+    "zoomOut": "Zoom Out (-)",
+    "zoomIn": "Zoom In (+)",
+    "resetZoom": "Reset Zoom",
+    "close": "Close (Esc)",
+    "prevImage": "Previous image",
+    "nextImage": "Next image",
+    "imageCounter": "Image {{current}} of {{total}}"
+  },
+  "notFound": {
+    "title": "Page Not Found",
+    "description": "The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.",
+    "goHome": "Back to Home"
   },
   "footer": {
     "slogan": "Your Dental Story.",
     "description": "The professional ecosystem for modern dentists. Manage clinical cases, patient records, and grow your digital presence—all in one place.",
     "solution": "Clinical Solution",
+    "portfolioBuilder": "Portfolio Builder",
     "clinicalSessions": "Clinical Sessions",
     "community": "Community",
     "pricing": "Pricing Mission",
+    "directSupport": "Direct Support",
     "partner": "Partner Program",
     "trust": "Trust & Security",
     "secure": "Protected & Secure",
@@ -199,16 +225,24 @@
   },
   "supportDesc": "Have questions, feedback, or need technical assistance? Our support team is ready to help you get the most out of DentStory.",
   "support": {
+    "heading": "How can we help you?",
     "whatsappTitle": "WhatsApp Support",
     "whatsappDesc": "Quickest response time",
     "emailTitle": "Email Us",
     "refresherTitle": "Need a Refresher?",
     "restartTutorial": "Restart App Tutorial"
   },
-  "accountSettings": "Account Settings",
-  "logOut": "Log out",
-  "roles": {
-    "admin": "Admin",
-    "dentist": "Dentist"
-  }
+  "howToUse": {
+    "title": "How to Use DentStory",
+    "subtitle": "Watch this quick guide to master the platform and manage your clinics like a pro.",
+    "videoTitle": "DentStory Video Guide",
+    "openFullVideo": "Open Full Video Mode"
+  },
+  "suspended": {
+    "title": "Account Suspended",
+    "body": "Your access to DentStory has been temporarily suspended. This might be due to a pending payment or a violation of our terms. Please contact support to resolve this issue.",
+    "contactSupport": "Contact Support",
+    "logout": "Logout"
+  },
+  "logOut": "Log out"
 }

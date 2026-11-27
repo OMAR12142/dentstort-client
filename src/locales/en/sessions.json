@@ -19,10 +19,48 @@
     "uploadImages": "Upload Images",
     "maxImages": "Max {{max}} images",
     "removeImage": "Remove image",
-    "submit": "Log Session",
+    "submit": "Save Session",
     "update": "Update Session",
-    "submitting": "Logging...",
-    "updating": "Updating..."
+    "submitting": "Saving...",
+    "updating": "Updating...",
+    "patient": "Patient",
+    "searchPatient": "Search patient…",
+    "choosePatient": "Choose patient",
+    "custom": "Custom",
+    "customPlaceholder": "Type custom category (e.g. Insurance)...",
+    "addBtn": "Add",
+    "slotsRemaining": "({{count}} slots remaining)",
+    "clickAddMoreMedia": "Click to add more media",
+    "clickUploadMedia": "Click to upload X-rays or photos",
+    "currentMedia": "Current Media",
+    "newMediaToUpload": "New Media to Upload",
+    "removeFromSession": "Remove from session",
+    "exampleDetails": "Root canal on upper left molar…"
+  },
+  "defaultCategories": {
+    "Surgery": "Surgery",
+    "Implant": "Implant",
+    "Endo": "Endo",
+    "Perio": "Perio",
+    "Fixed": "Fixed",
+    "Removable": "Removable",
+    "Restorative": "Restorative",
+    "General": "General"
+  },
+  "validation": {
+    "onlyImagesAllowed": "Only JPG, PNG, and WebP images are allowed.",
+    "maxImageSize": "Each image must be 5 MB or smaller.",
+    "invalidImage": "Invalid image selected.",
+    "maxReached": "Already reached 5 images.",
+    "onlyAddedLimit": "Only added {{count}} more. Limit is 5 total.",
+    "selectPatient": "Please select a patient",
+    "selectCategory": "Please select at least one treatment type",
+    "maxTotalExceeded": "Total images cannot exceed 5. Please remove some."
+  },
+  "confirmZero": {
+    "title": "Confirm Session Financials",
+    "message": "Are you sure you want the Total Cost and Amount Paid to be 0?",
+    "yesSave": "Yes, Save Session"
   },
   "categories": {
     "checkup": "Check-up",
@@ -64,6 +102,8 @@
     "updated": "Session updated successfully",
     "deleted": "Session deleted successfully",
     "createError": "Failed to log session",
-    "updateError": "Failed to update session"
+    "updateError": "Failed to update session",
+    "conflictUpdate": "Session updated, but next appointment time was already booked!",
+    "conflictCreate": "Session saved, but next appointment time was already booked!"
   }
 }

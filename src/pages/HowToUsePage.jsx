@@ -1,12 +1,14 @@
-import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { PlayCircle } from 'lucide-react';
 import SEO from '../components/common/SEO';
 
 export default function HowToUsePage() {
+  const { t } = useTranslation('common');
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
-      <SEO title="How to Use DentStory" />
+      <SEO title={t('howToUse.title')} />
 
       {/* Header */}
       <motion.div
@@ -18,8 +20,8 @@ export default function HowToUsePage() {
           <PlayCircle size={28} />
         </div>
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-base-content tracking-tight">How to Use DentStory</h1>
-          <p className="text-sm text-base-content/60 mt-1">Watch this quick guide to master the platform and manage your clinics like a pro.</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-base-content tracking-tight">{t('howToUse.title')}</h1>
+          <p className="text-sm text-base-content/60 mt-1">{t('howToUse.subtitle')}</p>
         </div>
       </motion.div>
 
@@ -32,12 +34,12 @@ export default function HowToUsePage() {
       >
         <video
           src="/dentstory mobile demo sound-.mp4"
-          className="absolute top-0 left-0 w-full h-full"
+          className="absolute top-0 start-0 w-full h-full"
           controls
-          title="DentStory Video Guide"
+          title={t('howToUse.videoTitle')}
         />
       </motion.div>
-      
+
       {/* Mobile Fullscreen Fallback Button */}
       <div className="mt-4 flex justify-center md:hidden">
         <a
@@ -47,7 +49,7 @@ export default function HowToUsePage() {
           className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl font-bold text-sm transition-all active:scale-95 shadow-sm"
         >
           <PlayCircle size={16} />
-          Open Full Video Mode
+          {t('howToUse.openFullVideo')}
         </a>
       </div>
     </div>

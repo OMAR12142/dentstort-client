@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   ListTodo,
   CheckCircle2,
@@ -14,21 +15,25 @@ import Card from '../components/Card';
 import { CardSkeleton } from '../components/Skeleton';
 
 export default function TasksPage() {
+  const { t, i18n } = useTranslation(['tasks', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
+  const dateLocale = isRtl ? 'ar-EG' : 'en-US';
+
   const { data: tasksData, isLoading } = useTasks();
   const { mutate: toggleTask } = useToggleTask();
   const { mutate: deleteTask } = useDeleteTask();
   const [showAddTask, setShowAddTask] = useState(false);
 
   const tasks = tasksData?.tasks || [];
-  const activeTasks = tasks.filter((t) => !t.isCompleted);
-  const completedTasks = tasks.filter((t) => t.isCompleted);
+  const activeTasks = tasks.filter((tItem) => !tItem.isCompleted);
+  const completedTasks = tasks.filter((tItem) => tItem.isCompleted);
 
   const getTaskTypeBadge = (type) => {
     const badges = {
-      Lab_Work: { label: 'Lab Work', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
-      Follow_Up: { label: 'Follow Up', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-      Financial: { label: 'Financial', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' },
-      General: { label: 'General', color: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
+      Lab_Work: { label: t('types.Lab_Work'), color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
+      Follow_Up: { label: t('types.Follow_Up'), color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
+      Financial: { label: t('types.Financial'), color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' },
+      General: { label: t('types.General'), color: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
     };
     return badges[type] || badges.General;
   };
@@ -54,7 +59,7 @@ export default function TasksPage() {
           <button
             onClick={() => toggleTask(task._id)}
             className="mt-0.5 shrink-0 text-base-content/40 hover:text-primary transition-colors"
-            title={task.isCompleted ? 'Mark incomplete' : 'Mark complete'}
+            title={task.isCompleted ? t('actions.markIncomplete') : t('actions.markComplete')}
           >
             {task.isCompleted ? (
               <CheckCircle2 size={20} className="text-green-500" />
@@ -92,8 +97,8 @@ export default function TasksPage() {
                     ? 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 font-semibold'
                     : 'bg-base-300/50'
                 }`}>
-                  {isOverdue ? '⚠ Overdue — ' : '📅 '}
-                  {new Date(task.dueDate).toLocaleDateString('en-US', {
+                  {isOverdue ? t('overdue') : '📅 '}
+                  {new Date(task.dueDate).toLocaleDateString(dateLocale, {
                     month: 'short',
                     day: 'numeric',
                   })}
@@ -110,7 +115,7 @@ export default function TasksPage() {
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 text-base-content/40 hover:text-[#25D366] hover:bg-[#25D366]/10 rounded-lg transition-all duration-200"
-              title="Chat on WhatsApp"
+              title={t('actions.whatsapp')}
             >
               <MessageCircle size={16} />
             </a>
@@ -118,7 +123,7 @@ export default function TasksPage() {
           <button
             onClick={() => deleteTask(task._id)}
             className="p-2 text-base-content/40 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all duration-200"
-            title="Delete task"
+            title={t('actions.delete')}
           >
             <Trash2 size={16} />
           </button>
@@ -131,9 +136,9 @@ export default function TasksPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-base-content">Smart Shift Tasks</h1>
+        <h1 className="text-2xl font-bold text-base-content">{t('smartShiftTitle')}</h1>
         <p className="text-base-content/70 text-sm mt-0.5">
-          Manage your day-to-day tasks, lab work, and follow-ups seamlessly.
+          {t('noTasksDesc')}
         </p>
       </div>
 
@@ -146,15 +151,15 @@ export default function TasksPage() {
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
                 <ListTodo size={32} className="text-primary" />
               </div>
-              <h3 className="text-lg font-semibold text-base-content mb-2">No tasks yet</h3>
+              <h3 className="text-lg font-semibold text-base-content mb-2">{t('emptyState.title')}</h3>
               <p className="text-base-content/70 text-sm mb-6">
-                Create your first task to start organizing your workflow.
+                {t('emptyState.desc')}
               </p>
               <button
                 onClick={() => setShowAddTask(true)}
                 className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors inline-flex items-center gap-2"
               >
-                <Plus size={18} /> Add First Task
+                <Plus size={18} /> {t('actions.addFirstTask')}
               </button>
             </Card>
           ) : (
@@ -162,15 +167,15 @@ export default function TasksPage() {
               {/* Stats */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Card>
-                  <p className="text-xs text-base-content/70 uppercase font-semibold mb-1">Total Tasks</p>
+                  <p className={`text-xs text-base-content/70 font-semibold mb-1 ${isRtl ? '' : 'uppercase'}`}>{t('stats.total')}</p>
                   <p className="text-2xl font-bold text-base-content">{tasks.length}</p>
                 </Card>
                 <div className="bg-primary/5 dark:bg-primary/10 rounded-2xl p-4 sm:p-5 border border-primary/20 dark:border-primary/30">
-                  <p className="text-xs text-primary/70 uppercase font-bold mb-1 tracking-wider">Active</p>
+                  <p className={`text-xs text-primary/70 font-bold mb-1 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('stats.active')}</p>
                   <p className="text-2xl font-black text-primary">{activeTasks.length}</p>
                 </div>
                 <div className="bg-success/5 dark:bg-success/10 rounded-2xl p-4 sm:p-5 border border-success/20 dark:border-success/30">
-                  <p className="text-xs text-success/70 uppercase font-bold mb-1 tracking-wider">Completed</p>
+                  <p className={`text-xs text-success/70 font-bold mb-1 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('stats.completed')}</p>
                   <p className="text-2xl font-black text-success">{completedTasks.length}</p>
                 </div>
               </div>
@@ -180,7 +185,7 @@ export default function TasksPage() {
                 <Card>
                   <h2 className="text-lg font-bold text-base-content mb-4 flex items-center gap-2">
                     <ListTodo size={20} className="text-primary/60" />
-                    Active Tasks ({activeTasks.length})
+                    {t('activeTasksCount', { count: activeTasks.length })}
                   </h2>
                   <div className="space-y-3">
                     {activeTasks.map((task, idx) => (
@@ -195,7 +200,7 @@ export default function TasksPage() {
                 <Card>
                   <h2 className="text-lg font-bold text-base-content mb-4 flex items-center gap-2">
                     <CheckCircle2 size={20} className="text-green-600 dark:text-green-400" />
-                    Completed Tasks ({completedTasks.length})
+                    {t('completedTasksCount', { count: completedTasks.length })}
                   </h2>
                   <div className="space-y-3">
                     {completedTasks.map((task, idx) => (
@@ -214,8 +219,8 @@ export default function TasksPage() {
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setShowAddTask(true)}
-        className="fixed bottom-24 lg:bottom-12 right-6 w-14 h-14 rounded-full flex items-center justify-center bg-primary text-white hover:bg-primary/90 transition-colors z-40"
-        title="Add Task"
+        className="fixed bottom-24 lg:bottom-12 end-6 w-14 h-14 rounded-full flex items-center justify-center bg-primary text-white hover:bg-primary/90 transition-colors z-40"
+        title={t('actions.addTask')}
       >
         <Plus size={24} />
       </motion.button>

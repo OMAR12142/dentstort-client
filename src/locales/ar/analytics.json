@@ -29,8 +29,10 @@
   },
   "stats": {
     "grossEarnings": "إجمالي الأرباح",
+    "grossEarningsYear": "إجمالي أرباح {{year}}",
     "totalEarnings": "إجمالي الأرباح",
     "totalSessions": "إجمالي الجلسات",
+    "totalSessionsYear": "إجمالي جلسات {{year}}",
     "totalExpenses": "إجمالي المصروفات",
     "netProfit": "صافي الربح"
   },
@@ -49,7 +51,10 @@
     "rangeMetrics": "مؤشرات النطاق",
     "clinic": "العيادة",
     "earnings": "الأرباح",
-    "cases": "حالة"
+    "cases": "حالة",
+    "commShort": "عمولة",
+    "fixedShort": "ثابت",
+    "expShort": "مصاريف"
   },
   "filters": {
     "clinic": "العيادة",
@@ -63,7 +68,9 @@
   },
   "actions": {
     "exportReport": "تصدير تقرير",
-    "selectFormat": "اختر الصيغة"
+    "selectFormat": "اختر الصيغة",
+    "pdfDocument": "ملف PDF",
+    "csvSpreadsheet": "ملف Excel / CSV"
   },
   "emptyState": {
     "noActivity": "لم يتم رصد أي نشاط في هذه الفترة",
@@ -130,6 +137,8 @@
   "rangeIndexed": "مفهرس النطاق",
   "expertiseSpotlight": "أبرز تخصص",
   "representingVolume": "يمثّل <1>{{pct}}%</1> من حجم العمل السريري في هذا النطاق.",
+  "representingPrefix": "يمثّل",
+  "representingSuffix": "من حجم العمل السريري في هذا النطاق.",
   "analyzeDomainBenchmarks": "تحليل معايير التخصص",
   "areasOfFocus": "مجالات التركيز",
   "weight": "وزن",

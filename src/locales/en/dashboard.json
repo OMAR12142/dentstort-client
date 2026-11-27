@@ -1,6 +1,10 @@
 {
   "title": "Dashboard",
+  "subtitle": "Here's what's happening",
   "greeting": "Welcome back",
+  "greetingMorning": "Good Morning",
+  "greetingAfternoon": "Good Afternoon",
+  "greetingEvening": "Good Evening",
   "currency": {
     "egp": "EGP"
   },
@@ -26,6 +30,9 @@
     "totalIncomeLabel": "Total Income",
     "sessionsLabel": "Sessions",
     "expensesLabel": "Expenses",
+    "timeframeTotalIncome": "{{timeframe}} Total Income",
+    "timeframeSessions": "Sessions ({{timeframe}})",
+    "timeframeExpenses": "Expenses ({{timeframe}})",
     "badgeFixed": "Fixed",
     "badgeHistory": "History",
     "badgeSpent": "Spent",
@@ -67,13 +74,16 @@
     "noClinicShiftsToday": "✨ No clinic shifts today. Enjoy your day!",
     "clinicEarnings": "Clinic Earnings",
     "overviewTimeframe": "Overview",
+    "timeframeOverview": "{{timeframe}} Overview",
     "todaysAppointments": "Today's Appointments",
     "scheduledCount": "scheduled",
+    "scheduledBadge": "{{count}} scheduled",
     "noAppointmentsToday": "No appointments scheduled for today.",
     "openCalendar": "Open Calendar",
     "viewFullCalendar": "View full calendar",
     "smartShiftTasks": "Smart Shift Tasks",
     "activeCount": "active",
+    "activeBadge": "{{count}} active",
     "noTasksYet": "No tasks yet. Head to the Tasks page to get started!",
     "goToTasks": "Go to Tasks",
     "viewAllActiveTasks": "View all tasks ({{count}} active)",
@@ -92,6 +102,8 @@
   "actions": {
     "choosePatient": "Choose patient",
     "logSession": "Log Session",
+    "addSession": "Add Session",
+    "chatOnWhatsapp": "Chat on WhatsApp",
     "custom": "Custom",
     "yesSaveSession": "Yes, Save Session"
   },

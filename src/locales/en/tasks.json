@@ -1,5 +1,7 @@
 {
   "title": "Tasks",
+  "smartShiftTitle": "Smart Shift Tasks",
+  "optional": "(Optional)",
   "addTask": "Add Task",
   "editTask": "Edit Task",
   "noTasks": "No tasks found",

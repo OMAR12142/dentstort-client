@@ -11,7 +11,7 @@ import LanguageSwitcher from './LanguageSwitcher';
  * Focusing on "Verified Professional" branding, sharing, and patient conversion.
  */
 export default function PortfolioNavbar({ isCaseView = false }) {
-  const { t } = useTranslation('portfolio');
+  const { t } = useTranslation(['portfolio', 'common']);
   const { isDark, toggleTheme } = useThemeStore();
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -72,7 +72,7 @@ export default function PortfolioNavbar({ isCaseView = false }) {
             type="button"
             onClick={toggleTheme}
             className="w-7 h-7 sm:w-9 sm:h-9 p-0 flex items-center justify-center rounded-lg sm:rounded-xl bg-base-100 border border-neutral-light text-base-content/70 hover:text-primary transition-colors cursor-pointer shrink-0"
-            aria-label="Toggle Theme"
+            aria-label={t('common:toggleTheme', 'Toggle Theme')}
           >
             {isDark ? (
               <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-yellow-500" />

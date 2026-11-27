@@ -111,12 +111,20 @@
   },
   "actions": {
     "viewRecords": "عرض جميع السجلات",
+    "viewAllRecordsCount": "عرض كل السجلات ({{count}})",
+    "backToExpenses": "العودة للمصروفات",
     "addExpense": "إضافة مصروف",
     "removeExpense": "حذف المصروف؟",
+    "removeConfirmBtn": "حذف",
     "edit": "تعديل",
     "delete": "حذف"
   },
+  "validation": {
+    "selectClinic": "يرجى اختيار العيادة",
+    "selectCategory": "يرجى اختيار الفئة",
+    "validAmount": "يرجى إدخال مبلغ صحيح أكبر من صفر"
+  },
   "messages": {
-    "removeWarning": "ستتم إزالة هذا المصروف من سجلاتك."
+    "removeWarning": "ستتم إزالة هذا المصروف من سجلاتك وحسابات الأرباح."
   }
 }

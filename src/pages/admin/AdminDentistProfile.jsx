@@ -2,6 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Users,
@@ -36,31 +37,20 @@ import { useAuthStore } from '../../store/authStore';
 import { clearUserQueryCache } from '../../api/queryClient';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
-import { calculateAge } from '../../utils/dateUtils';
-
-/* ── Helpers ─────────────────────────────────── */
-const fmt = (n) =>
-  new Intl.NumberFormat('en-EG', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(n || 0);
-
-const fmtDate = (d) =>
-  d ? new Date(d).toLocaleDateString('en-EG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
 const PIE_COLORS = [
   '#0A66C2', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
   '#EC4899', '#14B8A6', '#F97316', '#6366F1',
 ];
 
-const KPI = ({ icon: Icon, label, value, color = 'primary' }) => (
+const KPI = ({ icon: Icon, label, value, color = 'primary', isRtl = false }) => (
   <Card className="p-4">
     <div className="flex items-center gap-3">
       <div className={`w-9 h-9 rounded-lg bg-${color}/10 flex items-center justify-center`}>
         <Icon size={18} className={`text-${color}`} />
       </div>
       <div className="min-w-0">
-        <p className="text-xs text-base-content/60 uppercase tracking-wider font-semibold">{label}</p>
+        <p className={`text-xs text-base-content/60 font-semibold ${isRtl ? '' : 'uppercase tracking-wider'}`}>{label}</p>
         <p className="text-lg font-bold text-base-content truncate">{value}</p>
       </div>
     </div>
@@ -68,19 +58,31 @@ const KPI = ({ icon: Icon, label, value, color = 'primary' }) => (
 );
 
 /* ── Custom Tooltip ──────────────────────────── */
-const ChartTooltip = ({ active, payload }) => {
+const ChartTooltip = ({ active, payload, t, fmt, currency }) => {
   if (!active || !payload?.length) return null;
   const d = payload[0];
   return (
     <div className="bg-base-200 border border-neutral-light rounded-lg p-3 shadow-md text-xs">
       <p className="font-semibold text-base-content">{d.name}</p>
-      <p className="text-base-content/70">{d.value} sessions · {fmt(d.payload.revenue)} EGP</p>
+      <p className="text-base-content/70">
+        {t('dentistProfile.sessionsCount', { count: d.value, amount: fmt(d.payload.revenue), currency })}
+      </p>
     </div>
   );
 };
 
 /* ── Page ─────────────────────────────────────── */
 export default function AdminDentistProfile() {
+  const { t, i18n } = useTranslation(['admin', 'common']);
+  const isRtl = i18n.dir() === 'rtl';
+  const locale = i18n.language === 'ar' ? 'ar-EG' : 'en-EG';
+  const currency = t('common:currency');
+  const fmt = (n) =>
+    new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(n || 0);
+
   const { id } = useParams();
   const navigate = useNavigate();
   const { data, isLoading, isError, error } = useDentistProfile(id);
@@ -140,7 +142,7 @@ export default function AdminDentistProfile() {
     return (
       <div className="space-y-5 pb-8">
         <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
-          <ArrowLeft size={16} /> Back
+          <ArrowLeft size={16} className="rtl:rotate-180" /> {t('common:actions.back')}
         </button>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
           {[...Array(5)].map((_, i) => (
@@ -158,12 +160,12 @@ export default function AdminDentistProfile() {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <AlertCircle size={48} className="text-error mb-4" />
-        <h2 className="text-xl font-bold text-base-content mb-2">Failed to load profile</h2>
+        <h2 className="text-xl font-bold text-base-content mb-2">{t('dentistProfile.failedToLoad')}</h2>
         <p className="text-sm text-base-content/60 max-w-md">
-          {error?.response?.data?.message || error?.message || 'Something went wrong.'}
+          {error?.response?.data?.message || error?.message || t('common:errors.generic')}
         </p>
         <button onClick={() => navigate(-1)} className="mt-4 flex items-center gap-1 text-sm text-primary hover:underline">
-          <ArrowLeft size={16} /> Go back
+          <ArrowLeft size={16} className="rtl:rotate-180" /> {t('common:actions.goBack')}
         </button>
       </div>
     );
@@ -179,53 +181,53 @@ export default function AdminDentistProfile() {
           onClick={() => navigate(-1)}
           className="flex items-center gap-1.5 text-sm text-primary hover:underline mb-3"
         >
-          <ArrowLeft size={16} /> Back to Dentists
+          <ArrowLeft size={16} className="rtl:rotate-180" /> {t('dentistProfile.backToDentists')}
         </button>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xl font-bold shrink-0">
             {dentist.name?.[0]?.toUpperCase() || '?'}
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-base-content">{dentist.name}</h1>
-            <p className="text-xs sm:text-sm text-base-content/60">{dentist.email} · {dentist.phone || 'No phone'}</p>
+            <p className="text-xs sm:text-sm text-base-content/60">{dentist.email} · {dentist.phone || t('dentistProfile.noPhone')}</p>
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ms-auto flex flex-wrap items-center gap-3">
             {portfolio && (
               <a
                 href={`/portfolio/${portfolio.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-sm btn-ghost gap-2 border-neutral-light"
-                title="View how this portfolio looks to the public"
+                title={t('dentistProfile.viewPortfolioTitle')}
               >
                 <ExternalLink size={14} />
-                View Portfolio
+                {t('dentistProfile.viewPortfolio')}
               </a>
             )}
             <button
               onClick={handleShadowAccess}
               disabled={isImpersonating || dentist.status === 'suspended'}
               className="btn btn-sm btn-primary gap-2"
-              title="Access this doctor's dashboard to provide support"
+              title={t('dentistProfile.shadowAccessTitle')}
             >
               {isImpersonating ? <span className="loading loading-spinner loading-xs" /> : <Users size={14} />}
-              Shadow Access
+              {t('dentistProfile.shadowAccess')}
             </button>
             <button
               onClick={initiateReset}
               disabled={dentist.status === 'suspended'}
               className="btn btn-sm btn-outline border-neutral-light text-base-content/80 hover:bg-warning/10 hover:text-warning hover:border-warning/30"
-              title="Force password reset and log out from all devices"
+              title={t('dentistProfile.resetPasswordTitle')}
             >
               <Key size={14} />
-              Reset Password
+              {t('dentistProfile.resetPassword')}
             </button>
             <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
               dentist.status === 'suspended'
                 ? 'bg-error/10 text-error'
                 : 'bg-success/10 text-success'
             }`}>
-              {dentist.status || 'active'}
+              {dentist.status === 'suspended' ? t('dentists.suspended') : t('dentists.active')}
             </span>
           </div>
         </div>
@@ -237,24 +239,24 @@ export default function AdminDentistProfile() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <KPI icon={DollarSign} label="Revenue" value={`${fmt(stats.totalRevenue)} EGP`} color="primary" />
-        <KPI icon={TrendingUp} label="Collected" value={`${fmt(stats.totalPaid)} EGP`} color="success" />
-        <KPI icon={Wallet} label="Dentist Cut" value={`${fmt(stats.totalDentistCut)} EGP`} color="info" />
-        <KPI icon={Users} label="Patients" value={patientCount} color="secondary" />
-        <KPI icon={CalendarDays} label="Sessions" value={stats.sessionCount} color="accent" />
+        <KPI icon={DollarSign} label={t('dentistProfile.revenue')} value={`${fmt(stats.totalRevenue)} ${currency}`} color="primary" isRtl={isRtl} />
+        <KPI icon={TrendingUp} label={t('dentistProfile.collected')} value={`${fmt(stats.totalPaid)} ${currency}`} color="success" isRtl={isRtl} />
+        <KPI icon={Wallet} label={t('dentistProfile.dentistCut')} value={`${fmt(stats.totalDentistCut)} ${currency}`} color="info" isRtl={isRtl} />
+        <KPI icon={Users} label={t('dentistProfile.patients')} value={patientCount} color="secondary" isRtl={isRtl} />
+        <KPI icon={CalendarDays} label={t('dentistProfile.sessions')} value={stats.sessionCount} color="accent" isRtl={isRtl} />
       </motion.div>
 
       {/* ── Portfolio Control ── */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }}>
-        <Card className="p-5 border-l-4 border-primary">
+        <Card className="p-5 border-s-4 border-primary">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-base-content flex items-center gap-2">
                 <Briefcase size={18} className="text-primary" />
-                Clinical Portfolio Moderation
+                {t('dentistProfile.portfolioModerationTitle')}
               </h2>
               <p className="text-sm text-base-content/60">
-                Control the visibility of this clinician's public showcase and published cases.
+                {t('dentistProfile.portfolioModerationDesc')}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -268,10 +270,10 @@ export default function AdminDentistProfile() {
                         : 'bg-base-200 text-base-content/60 border-neutral-light'
                   }`}>
                     {data.portfolio.isSuspended 
-                      ? 'SUSPENDED BY ADMIN' 
+                      ? t('dentistProfile.statusSuspendedByAdmin')
                       : data.portfolio.isPublished 
-                        ? 'PUBLICLY VISIBLE' 
-                        : 'IN DRAFT MODE'}
+                        ? t('dentistProfile.statusPubliclyVisible')
+                        : t('dentistProfile.statusDraftMode')}
                   </div>
                   <button
                     onClick={handleTogglePortfolio}
@@ -281,14 +283,14 @@ export default function AdminDentistProfile() {
                     {isTogglingPortfolio ? (
                       <span className="loading loading-spinner loading-xs" />
                     ) : data.portfolio.isSuspended ? (
-                      'Unsuspend Portfolio'
+                      t('dentistProfile.unsuspendPortfolio')
                     ) : (
-                      'Suspend Portfolio'
+                      t('dentistProfile.suspendPortfolio')
                     )}
                   </button>
                 </>
               ) : (
-                <span className="text-xs font-medium text-base-content/40 italic">No portfolio created yet</span>
+                <span className={`text-xs font-medium text-base-content/40 ${isRtl ? '' : 'italic'}`}>{t('dentistProfile.noPortfolioCreated')}</span>
               )}
             </div>
           </div>
@@ -302,10 +304,10 @@ export default function AdminDentistProfile() {
           <Card className="p-5">
             <div className="flex items-center gap-2 mb-4">
               <Stethoscope size={18} className="text-primary" />
-              <h2 className="text-base font-bold text-base-content">Treatment Categories</h2>
+              <h2 className="text-base font-bold text-base-content">{t('dentistProfile.treatmentCategories')}</h2>
             </div>
             {treatmentBreakdown.length === 0 ? (
-              <p className="text-sm text-base-content/50 text-center py-8">No sessions yet</p>
+              <p className="text-sm text-base-content/50 text-center py-8">{t('dentistProfile.noSessionsYet')}</p>
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -323,7 +325,7 @@ export default function AdminDentistProfile() {
                         <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip content={<ChartTooltip />} />
+                    <Tooltip content={(props) => <ChartTooltip {...props} t={t} fmt={fmt} currency={currency} />} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                   </PieChart>
                 </ResponsiveContainer>
@@ -337,27 +339,27 @@ export default function AdminDentistProfile() {
           <Card className="p-0 overflow-hidden">
             <div className="px-5 py-4 border-b border-neutral-light flex items-center gap-2">
               <Building2 size={18} className="text-primary" />
-              <h2 className="text-base font-bold text-base-content">Earnings by Clinic</h2>
+              <h2 className="text-base font-bold text-base-content">{t('dentistProfile.earningsByClinic')}</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="table w-full">
                 <thead>
                   <tr className="border-b border-neutral-light bg-base-200/60">
-                    <th className="text-xs font-semibold text-base-content/70 uppercase px-4 py-2.5">Clinic</th>
-                    <th className="text-xs font-semibold text-base-content/70 uppercase px-4 py-2.5 text-right">Revenue</th>
-                    <th className="text-xs font-semibold text-base-content/70 uppercase px-4 py-2.5 text-right">Cut</th>
-                    <th className="text-xs font-semibold text-base-content/70 uppercase px-4 py-2.5 text-center">Sessions</th>
+                    <th className={`text-xs font-semibold text-base-content/70 px-4 py-2.5 ${isRtl ? '' : 'uppercase'}`}>{t('dentistProfile.colClinic')}</th>
+                    <th className={`text-xs font-semibold text-base-content/70 px-4 py-2.5 text-end ${isRtl ? '' : 'uppercase'}`}>{t('dentistProfile.revenue')}</th>
+                    <th className={`text-xs font-semibold text-base-content/70 px-4 py-2.5 text-end ${isRtl ? '' : 'uppercase'}`}>{t('dentistProfile.colCut')}</th>
+                    <th className={`text-xs font-semibold text-base-content/70 px-4 py-2.5 text-center ${isRtl ? '' : 'uppercase'}`}>{t('dentistProfile.sessions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-light">
                   {earningsByClinic.length === 0 ? (
-                    <tr><td colSpan={4} className="text-center py-8 text-base-content/50 text-sm">No clinics</td></tr>
+                    <tr><td colSpan={4} className="text-center py-8 text-base-content/50 text-sm">{t('dentistProfile.noClinics')}</td></tr>
                   ) : (
                     earningsByClinic.map((c, i) => (
                       <tr key={i} className="hover:bg-base-100/60 transition-colors">
                         <td className="px-4 py-2.5 text-sm font-medium text-base-content">{c.clinicName}</td>
-                        <td className="px-4 py-2.5 text-sm text-right text-base-content">{fmt(c.totalRevenue)} EGP</td>
-                        <td className="px-4 py-2.5 text-sm text-right text-success">{fmt(c.totalDentistCut)} EGP</td>
+                        <td className="px-4 py-2.5 text-sm text-end text-base-content">{fmt(c.totalRevenue)} {currency}</td>
+                        <td className="px-4 py-2.5 text-sm text-end text-success">{fmt(c.totalDentistCut)} {currency}</td>
                         <td className="px-4 py-2.5 text-center">
                           <span className="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
                             {c.sessionCount}
@@ -377,7 +379,7 @@ export default function AdminDentistProfile() {
       <Modal 
         open={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
-        title="Reset Password"
+        title={t('dentistProfile.resetPassword')}
         size="md"
       >
         <div className="space-y-4">
@@ -393,12 +395,12 @@ export default function AdminDentistProfile() {
               <div className="bg-warning/10 border border-warning/20 p-4 rounded-lg">
                 <h3 className="font-bold text-warning flex items-center gap-2 mb-2">
                   <AlertCircle size={18} />
-                  Warning: Action is irreversible
+                  {t('dentistProfile.resetWarningTitle')}
                 </h3>
                 <p className="text-sm text-base-content/80 text-balance leading-relaxed">
-                  Are you sure you want to force a password reset for <strong>Dr. {dentist.name}</strong>?
+                  {t('dentistProfile.resetWarningBody1', { name: dentist.name })}
                   <br /><br />
-                  This action will <strong>immediately log them out</strong> of all their active devices. A new, highly secure temporary password will be generated for them to use upon next login.
+                  {t('dentistProfile.resetWarningBody2')}
                 </p>
               </div>
 
@@ -408,14 +410,14 @@ export default function AdminDentistProfile() {
                   className="btn btn-ghost"
                   disabled={isResetting}
                 >
-                  Cancel
+                  {t('common:actions.cancel')}
                 </button>
                 <button 
                   onClick={confirmReset}
                   className="btn btn-error"
                   disabled={isResetting}
                 >
-                  {isResetting ? <span className="loading loading-spinner loading-sm" /> : 'Yes, Reset Password'}
+                  {isResetting ? <span className="loading loading-spinner loading-sm" /> : t('dentistProfile.confirmResetBtn')}
                 </button>
               </div>
             </>
@@ -424,14 +426,14 @@ export default function AdminDentistProfile() {
               <div className="w-16 h-16 rounded-full bg-success/20 flex items-center justify-center mx-auto mb-4">
                 <Check className="text-success w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-base-content">Password Reset Successful</h3>
+              <h3 className="text-xl font-bold text-base-content">{t('dentistProfile.resetSuccessTitle')}</h3>
               <p className="text-sm text-base-content/70 text-balance">
-                The old password has been invalidated. Please provide the doctor with this new temporary password immediately.
+                {t('dentistProfile.resetSuccessDesc')}
               </p>
               
               <div className="mt-6 flex flex-col items-center gap-3">
-                <span className="text-xs uppercase font-bold tracking-widest text-base-content/50">Temporary Password</span>
-                <div className="flex z-10 items-center justify-between w-full max-w-sm bg-base-300 border border-neutral-light rounded-lg overflow-hidden group">
+                <span className={`text-xs font-bold text-base-content/50 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('dentistProfile.temporaryPassword')}</span>
+                <div className="flex z-10 items-center justify-between w-full max-w-sm bg-base-300 border border-neutral-light rounded-lg overflow-hidden group" dir="ltr">
                   <code className="text-lg flex-1 px-4 py-3 font-mono text-center tracking-wider font-semibold text-primary">
                     {tempPassword}
                   </code>
@@ -446,7 +448,7 @@ export default function AdminDentistProfile() {
                 </div>
                 {isCopied && (
                   <p className="text-xs font-semibold text-success animate-fade-in">
-                    Copied to clipboard!
+                    {t('dentistProfile.copiedToClipboard')}
                   </p>
                 )}
               </div>
@@ -456,7 +458,7 @@ export default function AdminDentistProfile() {
                   onClick={() => setIsModalOpen(false)}
                   className="btn btn-primary w-full"
                 >
-                  Done
+                  {t('common:actions.done')}
                 </button>
               </div>
             </div>

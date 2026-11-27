@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export default function ImageLightboxModal({
   isOpen,
@@ -8,6 +9,7 @@ export default function ImageLightboxModal({
   images = [],
   initialIndex = 0,
 }) {
+  const { t } = useTranslation('common');
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [direction, setDirection] = useState(0);
   const [scale, setScale] = useState(1);
@@ -102,14 +104,14 @@ export default function ImageLightboxModal({
           <div className="absolute inset-0" onClick={onClose} />
 
           {/* Controls Overlay */}
-          <div className="absolute top-4 sm:top-6 right-4 sm:right-6 flex items-center gap-2 z-[210]">
+          <div className="absolute top-4 sm:top-6 end-4 sm:end-6 flex items-center gap-2 z-[210]">
             {/* Zoom Controls */}
             <div className="flex items-center gap-1 bg-base-100/10 backdrop-blur-md rounded-full p-1 border border-base-content/10">
               <button
                 onClick={zoomOut}
                 disabled={scale <= 1}
                 className="p-2 rounded-full text-base-content/60 hover:text-base-content hover:bg-base-content/10 transition-colors disabled:opacity-30"
-                title="Zoom Out"
+                title={t('lightbox.zoomOut')}
               >
                 <ZoomOut size={20} />
               </button>
@@ -120,7 +122,7 @@ export default function ImageLightboxModal({
                 onClick={zoomIn}
                 disabled={scale >= 4}
                 className="p-2 rounded-full text-base-content/60 hover:text-base-content hover:bg-base-content/10 transition-colors disabled:opacity-30"
-                title="Zoom In"
+                title={t('lightbox.zoomIn')}
               >
                 <ZoomIn size={20} />
               </button>
@@ -129,7 +131,7 @@ export default function ImageLightboxModal({
                 onClick={resetZoom}
                 disabled={scale === 1}
                 className="p-2 rounded-full text-base-content/60 hover:text-base-content hover:bg-base-content/10 transition-colors disabled:opacity-30"
-                title="Reset Zoom"
+                title={t('lightbox.resetZoom')}
               >
                 <Maximize size={20} />
               </button>
@@ -139,7 +141,7 @@ export default function ImageLightboxModal({
             <button
               onClick={onClose}
               className="p-2 rounded-full bg-base-100/10 backdrop-blur-md text-base-content/60 hover:text-base-content hover:bg-base-content/10 transition-colors border border-base-content/10 focus:outline-none"
-              aria-label="Close Lightbox"
+              aria-label={t('lightbox.close')}
             >
               <X size={24} />
             </button>
@@ -147,7 +149,7 @@ export default function ImageLightboxModal({
 
           {/* Counter */}
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-sm text-base-content/60 z-[210] font-medium tracking-wide pointer-events-none">
-            Image {currentIndex + 1} of {images.length}
+            {t('lightbox.imageCounter', { current: currentIndex + 1, total: images.length })}
           </div>
 
           {/* Previous Arrow */}
@@ -158,7 +160,7 @@ export default function ImageLightboxModal({
                 handlePrev();
               }}
               className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-base-content/10 hover:bg-base-content/20 border border-base-content/10 flex items-center justify-center text-base-content z-[210] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-base-content/50"
-              aria-label="Previous Image"
+              aria-label={t('lightbox.prevImage')}
             >
               <ChevronLeft size={28} strokeWidth={2.5} />
             </button>
@@ -172,7 +174,7 @@ export default function ImageLightboxModal({
                 handleNext();
               }}
               className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-base-content/10 hover:bg-base-content/20 border border-base-content/10 flex items-center justify-center text-base-content z-[210] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-base-content/50"
-              aria-label="Next Image"
+              aria-label={t('lightbox.nextImage')}
             >
               <ChevronRight size={28} strokeWidth={2.5} />
             </button>

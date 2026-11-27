@@ -7,6 +7,7 @@
   "email": "البريد الإلكتروني",
   "phone": "رقم الهاتف",
   "phonePlaceholder": "أدخل رقم هاتفك",
+  "phoneExamplePlaceholder": "مثال: +2010...",
   "updateProfile": "تحديث الملف الشخصي",
   "emailSupportMessage": "تواصل مع الدعم الفني لتغيير بريدك الإلكتروني.",
   "saveChanges": "حفظ التغييرات",
@@ -18,15 +19,22 @@
   "photo": {
     "title": "صورة الملف الشخصي",
     "upload": "رفع صورة",
+    "change": "تغيير الصورة",
+    "viewFull": "عرض الصورة كاملة",
     "remove": "حذف الصورة",
     "uploading": "جاري الرفع...",
     "maxSize": "الحد الأقصى: 5MB",
     "formats": "JPG، PNG، أو WebP",
+    "onlyFormatsError": "يُسمح فقط بصور JPG أو PNG أو WebP",
+    "maxSize2MbError": "يجب أن يكون حجم الصورة أقل من 2 ميجابايت",
+    "uploadFailed": "فشل رفع الصورة",
+    "removeFailed": "فشل حذف الصورة",
     "deleteConfirmTitle": "حذف صورة الملف الشخصي؟",
     "deleteConfirmMsg": "هل أنت متأكد من رغبتك في حذف صورة الملف الشخصي؟ هذا الإجراء لا يمكن التراجع عنه."
   },
   "security": {
     "title": "الأمان",
+    "sectionTitle": "الأمان وكلمة المرور",
     "subtitle": "قم بتحديث كلمة المرور للحفاظ على أمان حسابك",
     "changePassword": "تغيير كلمة المرور",
     "currentPassword": "كلمة المرور الحالية",
@@ -37,6 +45,9 @@
     "confirmPasswordPlaceholder": "أعد إدخال كلمة المرور الجديدة",
     "submit": "تحديث كلمة المرور",
     "submitting": "جاري التحديث...",
+    "updated": "تم التحديث!",
+    "mismatchError": "كلمات المرور الجديدة غير متطابقة",
+    "minLengthError": "يجب أن تكون كلمة المرور 6 أحرف على الأقل",
     "googleAccount": "سجلت الدخول عبر جوجل. يتم إدارة كلمة المرور عبر جوجل."
   },
   "insurance": {
@@ -51,7 +62,11 @@
     "title": "أكمل ملفك الشخصي",
     "message": "أضف رقم هاتفك لإكمال ملفك الشخصي وتسهيل تواصل المرضى معك.",
     "addPhone": "إضافة رقم الهاتف",
-    "skip": "تخطي الآن"
+    "skip": "تخطي الآن",
+    "phoneRequired": "رقم الهاتف مطلوب",
+    "validPhone": "يرجى إدخال رقم هاتف صحيح",
+    "updateFailed": "فشل في تحديث الملف الشخصي",
+    "savePhone": "حفظ رقم الهاتف"
   },
   "toast": {
     "profileUpdated": "تم تحديث الملف الشخصي بنجاح",

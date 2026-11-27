@@ -1,6 +1,5 @@
-import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
-  User,
   Phone,
   Calendar,
   Building2,
@@ -8,7 +7,6 @@ import {
   Stethoscope,
   MapPin,
   Briefcase,
-  Pill,
   Clock,
   Activity,
 } from 'lucide-react';
@@ -27,10 +25,24 @@ const getStatusColor = (status) => {
 };
 
 export default function PatientDetailsModal({ open, onClose, patient }) {
+  const { t, i18n } = useTranslation(['patients', 'common']);
   if (!patient) return null;
 
+  const isRtl = i18n.language?.startsWith('ar');
+  const dateLocale = isRtl ? 'ar-EG' : 'en-US';
+
+  const translateStatus = (status) => {
+    switch (status) {
+      case 'Completed': return t('status.completed');
+      case 'On-Hold': return t('status.onHold');
+      case 'Dropped': return t('status.dropped');
+      case 'Active':
+      default: return t('status.active');
+    }
+  };
+
   return (
-    <Modal open={open} onClose={onClose} title="Patient Overview" size="md">
+    <Modal open={open} onClose={onClose} title={t('patientOverview')} size="md">
       <div className="space-y-6">
         {/* Header Block */}
         <div className="flex items-start gap-4 pb-4 border-b border-neutral-light">
@@ -41,11 +53,17 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
             <h2 className="text-xl font-bold text-base-content break-words">{patient.name}</h2>
             <div className="flex flex-wrap items-center gap-2 mt-1.5">
               <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${getStatusColor(patient.status)}`}>
-                {patient.status || 'Active'}
+                {translateStatus(patient.status)}
               </span>
               <span className="text-xs text-base-content/60 flex items-center gap-1">
                 <Clock size={12} />
-                Added {new Date(patient.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {t('addedOn', {
+                  date: new Date(patient.createdAt).toLocaleDateString(dateLocale, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  }),
+                })}
               </span>
             </div>
           </div>
@@ -56,35 +74,41 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
           <div className="bg-base-200/50 p-3 rounded-xl border border-neutral-light">
             <div className="flex items-center gap-1.5 text-base-content/60 mb-1">
               <Calendar size={14} className="text-primary/60" />
-              <span className="text-xs font-semibold">Age</span>
+              <span className="text-xs font-semibold">{t('details.age')}</span>
             </div>
             <p className="font-medium text-base-content">
-              {patient.dateOfBirth || patient.age != null ? `${patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : patient.age} years` : 'Not provided'}
+              {patient.dateOfBirth || patient.age != null
+                ? `${patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : patient.age} ${t('years')}`
+                : t('notProvided')}
             </p>
           </div>
 
           <div className="bg-base-200/50 p-3 rounded-xl border border-neutral-light">
             <div className="flex items-center gap-1.5 text-base-content/60 mb-1">
               <Phone size={14} className="text-primary/60" />
-              <span className="text-xs font-semibold">Phone</span>
+              <span className="text-xs font-semibold">{t('details.phone')}</span>
             </div>
-            <p className="font-medium text-base-content">{patient.phone || 'Not provided'}</p>
+            <p className="font-medium text-base-content">{patient.phone || t('notProvided')}</p>
           </div>
 
           <div className="bg-base-200/50 p-3 rounded-xl border border-neutral-light">
             <div className="flex items-center gap-1.5 text-base-content/60 mb-1">
               <MapPin size={14} className="text-primary/60" />
-              <span className="text-xs font-semibold">Address</span>
+              <span className="text-xs font-semibold">{t('details.address')}</span>
             </div>
-            <p className="font-medium text-base-content break-words" title={patient.address}>{patient.address || 'Not provided'}</p>
+            <p className="font-medium text-base-content break-words" title={patient.address}>
+              {patient.address || t('notProvided')}
+            </p>
           </div>
 
           <div className="bg-base-200/50 p-3 rounded-xl border border-neutral-light">
             <div className="flex items-center gap-1.5 text-base-content/60 mb-1">
               <Briefcase size={14} className="text-primary/60" />
-              <span className="text-xs font-semibold">Job / Title</span>
+              <span className="text-xs font-semibold">{t('fields.jobTitle')}</span>
             </div>
-            <p className="font-medium text-base-content break-words" title={patient.job}>{patient.job || 'Not provided'}</p>
+            <p className="font-medium text-base-content break-words" title={patient.job}>
+              {patient.job || t('notProvided')}
+            </p>
           </div>
         </div>
 
@@ -93,18 +117,18 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
           <div className="flex items-center gap-2 bg-primary/5 dark:bg-primary/10 p-3 rounded-xl border border-primary/10 dark:border-primary/30">
             <Stethoscope size={16} className="text-primary/60 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[10px] uppercase font-bold text-primary/80">Insurance Provider</p>
-              <p className="font-medium text-base-content break-words">{patient.insuranceCompany || 'Private'}</p>
+              <p className={`text-[10px] font-bold text-primary/80 ${isRtl ? '' : 'uppercase'}`}>{t('fields.insuranceProvider')}</p>
+              <p className="font-medium text-base-content break-words">{patient.insuranceCompany || t('common:labels.private')}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 bg-primary/5 dark:bg-primary/10 p-3 rounded-xl border border-primary/10 dark:border-primary/30">
             <Building2 size={16} className="text-primary/60 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] uppercase font-bold text-primary/80">Primary Clinic</p>
-              <p className="font-medium text-base-content break-words">{patient.clinic_id?.name || 'Unknown Clinic'}</p>
+              <p className={`text-[10px] font-bold text-primary/80 ${isRtl ? '' : 'uppercase'}`}>{t('fields.primaryClinic')}</p>
+              <p className="font-medium text-base-content break-words">{patient.clinic_id?.name || t('unknownClinic')}</p>
             </div>
-            <div className="text-right flex items-center justify-end gap-1 px-2 py-1 bg-primary/10 dark:bg-primary/20 rounded-lg">
+            <div className="text-end flex items-center justify-end gap-1 px-2 py-1 bg-primary/10 dark:bg-primary/20 rounded-lg">
               <Percent size={12} className="text-primary" />
               <span className="text-xs font-bold text-primary">{patient.commission_percentage}%</span>
             </div>
@@ -116,7 +140,7 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <Activity size={16} className="text-primary/60" />
-              <h3 className="font-bold text-sm text-base-content">Medical History & Drugs</h3>
+              <h3 className="font-bold text-sm text-base-content">{t('fields.medicalHistory')}</h3>
             </div>
             {patient.medical_history?.length > 0 ? (
               <div className="flex flex-wrap gap-2">
@@ -125,7 +149,7 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-base-content/50 italic px-2">No active medical history</p>
+              <p className="text-sm text-base-content/50 italic px-2">{t('noMedicalHistory')}</p>
             )}
           </div>
         </div>

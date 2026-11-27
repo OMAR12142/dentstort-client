@@ -1,5 +1,6 @@
 import { useGoogleLogin } from '@react-oauth/google';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 
 const GoogleIcon = () => (
   <svg width="20" height="20" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
@@ -10,7 +11,9 @@ const GoogleIcon = () => (
   </svg>
 );
 
-export default function GoogleAuthButton({ onSuccess, isPending, text = 'Continue with Google' }) {
+export default function GoogleAuthButton({ onSuccess, isPending, text }) {
+  const { t } = useTranslation('auth');
+  const displayText = text || t('login.google');
   const login = useGoogleLogin({
     onSuccess: (tokenResponse) => {
       // The useGoogleLogin hook from @react-oauth/google by default returns an implicit grant response (access_token)
@@ -38,7 +41,7 @@ export default function GoogleAuthButton({ onSuccess, isPending, text = 'Continu
           <div className="bg-white p-1.5 rounded-lg group-hover:scale-110 transition-transform duration-200">
             <GoogleIcon />
           </div>
-          <span className="text-sm tracking-tight">{text}</span>
+          <span className="text-sm tracking-tight">{displayText}</span>
         </>
       )}
     </motion.button>

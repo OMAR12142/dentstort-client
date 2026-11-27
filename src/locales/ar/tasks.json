@@ -1,5 +1,7 @@
 {
   "title": "المهام",
+  "smartShiftTitle": "مهام المناوبات الذكية",
+  "optional": "(اختياري)",
   "addTask": "إضافة مهمة",
   "editTask": "تعديل المهمة",
   "noTasks": "لا توجد مهام",

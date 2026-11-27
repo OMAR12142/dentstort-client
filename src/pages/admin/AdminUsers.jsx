@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { 
   Search, 
   Users, 
@@ -16,6 +17,8 @@ import Card from '../../components/Card';
 import { TableRowSkeleton } from '../../components/Skeleton';
 
 export default function AdminUsers() {
+  const { t, i18n } = useTranslation(['admin', 'common']);
+  const isRtl = i18n.dir() === 'rtl';
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -52,18 +55,18 @@ export default function AdminUsers() {
         <div>
           <div className="flex items-center gap-3">
             <div className="w-1.5 h-6 bg-primary rounded-full" />
-            <h1 className="text-xl sm:text-2xl font-black text-base-content uppercase tracking-tight italic">
-              Dentist Registry
+            <h1 className={`text-xl sm:text-2xl font-black text-base-content ${isRtl ? '' : 'uppercase tracking-tight italic'}`}>
+              {t('dentists.registryTitle')}
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-base-content/50 font-medium ml-4 mt-0.5">
-            Platform-wide user management and operational status control.
+          <p className="text-xs sm:text-sm text-base-content/50 font-medium ms-4 mt-0.5">
+            {t('dentists.registrySubtitle')}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/5 border border-primary/20 rounded-full text-[10px] font-black uppercase text-primary tracking-widest self-start">
+        <div className={`flex items-center gap-2 px-3 py-1.5 bg-primary/5 border border-primary/20 rounded-full text-[10px] font-black text-primary self-start ${isRtl ? '' : 'uppercase tracking-widest'}`}>
           <Users size={12} />
-          {totalDentists} Active Professionals
+          {t('dentists.activeProfessionals', { count: totalDentists })}
         </div>
       </div>
 
@@ -72,25 +75,25 @@ export default function AdminUsers() {
         <div className="relative flex-1 max-w-md group">
           <Search
             size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/30 transition-colors group-focus-within:text-primary pointer-events-none"
+            className="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/30 transition-colors group-focus-within:text-primary pointer-events-none"
           />
           <input
             type="text"
-            placeholder="Search by name or email…"
+            placeholder={t('dentists.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="input input-sm w-full pl-10 pr-4 py-5 bg-base-200/50 border-neutral-light/50 text-sm font-medium focus:border-primary focus:ring-0 focus:outline-none rounded-xl transition-all"
+            className="input input-sm w-full ps-10 pe-4 py-5 bg-base-200/50 border-neutral-light/50 text-sm font-medium focus:border-primary focus:ring-0 focus:outline-none rounded-xl transition-all"
           />
           {isFetching && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2">
+            <div className="absolute end-4 top-1/2 -translate-y-1/2">
               <span className="loading loading-spinner loading-xs opacity-20" />
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-4 text-[10px] font-black uppercase text-base-content/30 tracking-[0.2em] px-2">
+        <div className={`flex items-center gap-4 text-[10px] font-black text-base-content/30 px-2 ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>
           <Filter size={12} />
-          {search ? 'Filtered View' : 'Global View'}
+          {search ? t('dentists.filteredView') : t('dentists.globalView')}
         </div>
       </div>
 
@@ -98,11 +101,11 @@ export default function AdminUsers() {
       {isError && (
         <div className="flex flex-col items-center justify-center py-20 text-center bg-base-200/30 rounded-3xl border border-dashed border-error/20">
           <ShieldCheck size={48} className="text-error opacity-20 mb-4" />
-          <h2 className="text-lg font-black text-base-content uppercase tracking-widest mb-2">
-            Registry Sync Failed
+          <h2 className={`text-lg font-black text-base-content mb-2 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+            {t('dentists.syncFailed')}
           </h2>
           <p className="text-xs font-medium text-base-content/50 max-w-sm">
-            {error?.response?.data?.message || error?.message || 'Technical error during list retrieval.'}
+            {error?.response?.data?.message || error?.message || t('dentists.syncErrorDesc')}
           </p>
         </div>
       )}
@@ -119,20 +122,20 @@ export default function AdminUsers() {
                 {/* ── Table Head ── */}
                 <thead>
                   <tr className="border-b border-neutral-light/50 bg-base-200/40">
-                    <th className="text-[10px] font-black text-base-content/40 uppercase tracking-[0.2em] px-6 py-4">
-                      Professional
+                    <th className={`text-[10px] font-black text-base-content/40 px-6 py-4 ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>
+                      {t('dentists.colProfessional')}
                     </th>
-                    <th className="text-[10px] font-black text-base-content/40 uppercase tracking-[0.2em] px-6 py-4 hidden sm:table-cell">
-                      Contact
+                    <th className={`text-[10px] font-black text-base-content/40 px-6 py-4 hidden sm:table-cell ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>
+                      {t('dentists.colContact')}
                     </th>
-                    <th className="text-[10px] font-black text-base-content/40 uppercase tracking-[0.2em] px-6 py-4 text-center">
-                      Metrics
+                    <th className={`text-[10px] font-black text-base-content/40 px-6 py-4 text-center ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>
+                      {t('dentists.colMetrics')}
                     </th>
-                    <th className="text-[10px] font-black text-base-content/40 uppercase tracking-[0.2em] px-6 py-4 hidden md:table-cell">
-                      Status
+                    <th className={`text-[10px] font-black text-base-content/40 px-6 py-4 hidden md:table-cell ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>
+                      {t('dentists.colStatus')}
                     </th>
-                    <th className="text-[10px] font-black text-base-content/40 uppercase tracking-[0.2em] px-6 py-4 text-center">
-                      Governance
+                    <th className={`text-[10px] font-black text-base-content/40 px-6 py-4 text-center ${isRtl ? '' : 'uppercase tracking-[0.2em]'}`}>
+                      {t('dentists.colGovernance')}
                     </th>
                   </tr>
                 </thead>
@@ -145,8 +148,8 @@ export default function AdminUsers() {
                     <tr>
                       <td colSpan={5} className="text-center py-24 text-base-content/30">
                         <Users size={48} className="mx-auto mb-4 opacity-10" />
-                        <p className="text-sm font-black uppercase tracking-widest italic">
-                          {search ? 'Zero matches found' : 'No dentists registered'}
+                        <p className={`text-sm font-black ${isRtl ? '' : 'uppercase tracking-widest italic'}`}>
+                          {search ? t('dentists.zeroMatches') : t('dentists.noDentists')}
                         </p>
                       </td>
                     </tr>
@@ -169,7 +172,7 @@ export default function AdminUsers() {
                           <td className="px-6 py-4">
                             <button 
                               onClick={() => navigate(`/admin/dentists/${dentist._id}`)}
-                              className="flex items-center gap-4 text-left focus:outline-none"
+                              className="flex items-center gap-4 text-start focus:outline-none"
                             >
                               <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black transition-all ${
                                 isSuspended ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary group-hover:scale-110'
@@ -177,7 +180,7 @@ export default function AdminUsers() {
                                 {dentist.name?.[0]?.toUpperCase() || '?'}
                               </div>
                               <div className="min-w-0">
-                                <p className={`text-sm font-black uppercase tracking-tight transition-colors ${
+                                <p className={`text-sm font-black transition-colors ${isRtl ? '' : 'uppercase tracking-tight'} ${
                                   isSuspended ? 'text-base-content/40 line-through' : 'text-base-content group-hover:text-primary'
                                 }`}>
                                   {dentist.name}
@@ -195,7 +198,7 @@ export default function AdminUsers() {
                               {dentist.email}
                             </p>
                             <p className="text-[10px] font-bold text-base-content/30 mt-0.5">
-                              {dentist.phone || 'NO PHONE INDEXED'}
+                              {dentist.phone || t('dentists.noPhoneIndexed')}
                             </p>
                           </td>
 
@@ -206,25 +209,25 @@ export default function AdminUsers() {
                                 <span className={`text-xs font-black ${isSuspended ? 'text-base-content/30' : 'text-sky-600'}`}>
                                   {dentist.patientCount ?? 0}
                                 </span>
-                                <span className="text-[8px] font-black uppercase tracking-tighter opacity-30 italic">Patients</span>
+                                <span className={`text-[8px] font-black opacity-30 ${isRtl ? '' : 'uppercase tracking-tighter italic'}`}>{t('dentists.totalPatients')}</span>
                               </div>
                               <div className="w-px h-4 bg-neutral-light/50" />
                               <div className="flex flex-col items-center">
                                 <span className={`text-xs font-black ${isSuspended ? 'text-base-content/30' : 'text-primary'}`}>
                                   {dentist.sessionCount ?? 0}
                                 </span>
-                                <span className="text-[8px] font-black uppercase tracking-tighter opacity-30 italic">Sessions</span>
+                                <span className={`text-[8px] font-black opacity-30 ${isRtl ? '' : 'uppercase tracking-tighter italic'}`}>{t('dentists.totalSessions')}</span>
                               </div>
                             </div>
                           </td>
 
                           {/* Status */}
                           <td className="px-6 py-4 hidden md:table-cell">
-                            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black ${isRtl ? '' : 'uppercase tracking-widest'} ${
                               isSuspended ? 'bg-error/10 text-error' : 'bg-success/10 text-success'
                             }`}>
                               {isSuspended ? <Ban size={10} /> : <CheckCircle size={10} />}
-                              {isSuspended ? 'Suspended' : 'Active'}
+                              {isSuspended ? t('dentists.suspended') : t('dentists.active')}
                             </div>
                           </td>
 
@@ -233,13 +236,13 @@ export default function AdminUsers() {
                             <button
                               onClick={() => handleToggle(dentist._id)}
                               disabled={isToggling}
-                              className={`btn btn-xs rounded-lg font-black uppercase tracking-tighter transition-all ${
+                              className={`btn btn-xs rounded-lg font-black transition-all ${isRtl ? '' : 'uppercase tracking-tighter'} ${
                                 isSuspended
                                   ? 'bg-success/10 text-success hover:bg-success hover:text-white border-0'
                                   : 'bg-error/5 text-error hover:bg-error hover:text-white border-0'
                               } ${isThisToggling ? 'loading' : ''}`}
                             >
-                              {isSuspended ? 'Activate' : 'Suspend'}
+                              {isSuspended ? t('dentists.activateBtn') : t('dentists.suspendBtn')}
                             </button>
                           </td>
                         </motion.tr>
@@ -252,8 +255,8 @@ export default function AdminUsers() {
 
             {/* ── Premium Pagination Footer ── */}
             <div className="flex flex-col sm:flex-row items-center justify-between px-6 py-4 border-t border-neutral-light/50 bg-base-200/20 gap-4">
-              <div className="text-[10px] font-black uppercase text-base-content/40 tracking-widest">
-                Showing <span className="text-base-content font-black">{dentists.length}</span> of <span className="text-base-content font-black">{totalDentists}</span> Total Results
+              <div className={`text-[10px] font-black text-base-content/40 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+                {t('dentists.showingPrefix')} <span className="text-base-content font-black">{dentists.length}</span> {t('dentists.ofPrefix')} <span className="text-base-content font-black">{totalDentists}</span> {t('dentists.totalResults')}
               </div>
 
               <div className="flex items-center gap-1">
@@ -262,7 +265,7 @@ export default function AdminUsers() {
                   disabled={page === 1 || isFetching}
                   className="btn btn-square btn-ghost btn-xs disabled:opacity-30"
                 >
-                  <ChevronLeft size={16} />
+                  <ChevronLeft size={16} className="rtl:rotate-180" />
                 </button>
                 <div className="flex items-center bg-base-100 rounded-lg border border-neutral-light/50 p-0.5">
                   {[...Array(totalPages)].map((_, i) => {
@@ -290,7 +293,7 @@ export default function AdminUsers() {
                   disabled={page === totalPages || isFetching}
                   className="btn btn-square btn-ghost btn-xs disabled:opacity-30"
                 >
-                  <ChevronRight size={16} />
+                  <ChevronRight size={16} className="rtl:rotate-180" />
                 </button>
               </div>
             </div>

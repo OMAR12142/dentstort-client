@@ -1,14 +1,17 @@
+import { useTranslation } from 'react-i18next';
+
 /**
  * PublicCaseDetailSkeleton — Layout-matched loading state for PublicCaseDetailPage
  * matching the compact max-w-5xl editorial layout (header, max-w-3xl Before/After frame,
  * 4-col clinical thumbnail gallery, summary card & More from Doctor grid).
  */
 export default function PublicCaseDetailSkeleton() {
+  const { t } = useTranslation('portfolio');
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading case details..."
+      aria-label={t('public.loadingCaseDetails', 'Loading case details...')}
       className="bg-base-100 min-h-screen pb-16 font-sans animate-pulse"
     >
       {/* 1. Compact Case Header Skeleton */}

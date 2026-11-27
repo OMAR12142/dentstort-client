@@ -9,6 +9,7 @@ import {
   DollarSign, Lock, SmartphoneIcon, Download, ArrowLeftRight, Check, Copy, Star, ShieldCheck,
   Award
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../store/authStore';
 import { useLanguageStore } from '../store/languageStore';
 import { slugifyDoctorName } from '../utils/slugifyDoctor';
@@ -17,7 +18,7 @@ import SEO from '../components/common/SEO';
 import PublicNavbar from '../components/common/PublicNavbar';
 import PublicFooter from '../components/common/PublicFooter';
 import WhatsAppIcon from '../components/WhatsAppIcon';
-import { usePublicPortfolio } from '../hooks/usePortfolio';
+import OurDoctorsSection from '../components/landing/OurDoctorsSection';
 import IosInstallModal from '../components/IosInstallModal';
 import toast from 'react-hot-toast';
 
@@ -48,6 +49,7 @@ function DentStoryToothIcon({ className = 'w-4 h-4' }) {
 }
 
 export default function LandingPage() {
+  const { t } = useTranslation(['landing', 'common']);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = useAuthStore((s) => s.accessToken);
@@ -56,7 +58,6 @@ export default function LandingPage() {
   const dashboardRoute = user?.role === 'admin' ? '/admin' : '/dashboard';
 
   const [showStickyBadge, setShowStickyBadge] = useState(false);
-  const { data: demoPortfolio } = usePublicPortfolio('dr-mohamed-farid');
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
 
@@ -302,7 +303,7 @@ export default function LandingPage() {
       if (isIos) {
         setShowIosGuide(true);
       } else {
-        toast('App is already installed, or your browser requires manual installation (Share > Add to Home Screen).', {
+        toast(t('landing:hero.installPwaToast'), {
           icon: '📱',
         });
       }
@@ -346,73 +347,75 @@ export default function LandingPage() {
   const features = [
     {
       icon: Users,
-      title: 'Smart Patient Directory',
-      description: 'Centralized patient records with medical alerts, insurance tracking, and instant search. Your entire practice, organized.',
-      category: 'Clinical Core'
+      title: t('landing:features.patientDirectory.title'),
+      description: t('landing:features.patientDirectory.desc'),
+      category: t('landing:features.patientDirectory.cat'),
     },
     {
       icon: BookOpenText,
-      title: 'Session & Procedure Logging',
-      description: 'Log treatment categories, clinical notes, and session costs in seconds. No more messy notebooks or lost records.',
-      category: 'Clinical Core'
+      title: t('landing:features.procedureLogging.title'),
+      description: t('landing:features.procedureLogging.desc'),
+      category: t('landing:features.procedureLogging.cat'),
     },
     {
       icon: ImageIcon,
-      title: 'Clinical Media Library',
-      description: 'Securely upload X-rays and clinical photos directly to patient sessions. Build a visual timeline of every patient case.',
-      category: 'Clinical Core'
+      title: t('landing:features.mediaLibrary.title'),
+      description: t('landing:features.mediaLibrary.desc'),
+      category: t('landing:features.mediaLibrary.cat'),
     },
     {
       icon: Globe,
-      title: 'generate your Portfolio',
-      description: 'Instantly generate a public professional portfolio. Showcase your best clinical results to patients and medical partners, and easily share it with anyone as your CV.',
-      category: 'Branding'
+      title: t('landing:features.portfolioGen.title'),
+      description: t('landing:features.portfolioGen.desc'),
+      category: t('landing:features.portfolioGen.cat'),
     },
     {
       icon: BarChart3,
-      title: 'Revenue Analytics',
-      description: 'Visualize your monthly earnings, patient growth, and top treatments with interactive financial dashboards.',
-      category: 'Business'
+      title: t('landing:features.revenueAnalytics.title'),
+      description: t('landing:features.revenueAnalytics.desc'),
+      category: t('landing:features.revenueAnalytics.cat'),
     },
     {
       icon: Building2,
-      title: 'Multi-Clinic Switching',
-      description: 'Manage multiple clinics with unique commission  and independent revenue tracking in one workspace.',
-      category: 'Business'
+      title: t('landing:features.multiClinic.title'),
+      description: t('landing:features.multiClinic.desc'),
+      category: t('landing:features.multiClinic.cat'),
     },
     {
       icon: MessageCircle,
-      title: 'WhatsApp Quick-Sync',
-      description: 'Directly message patients from their card. Pre-fill follow-up notes and appointment reminders with one tap.',
-      category: 'Efficiency'
+      title: t('landing:features.whatsappSync.title'),
+      description: t('landing:features.whatsappSync.desc'),
+      category: t('landing:features.whatsappSync.cat'),
     },
-
   ];
 
   const pricingFeatures = [
-    'Unlimited patients and clinics',
-    'Full clinical session history',
-    'Secure media & X-ray storage',
-    'Personal Clinical Portfolio page',
-    'Finance & Revenue dashboards',
-    'Smart clinical Task manager',
-    'Direct WhatsApp messaging',
-    'PWA Mobile Install support',
-    ' Dark/Light mode',
+    t('landing:pricing.f1'),
+    t('landing:pricing.f2'),
+    t('landing:pricing.f3'),
+    t('landing:pricing.f4'),
+    t('landing:pricing.f5'),
+    t('landing:pricing.f6'),
+    t('landing:pricing.f7'),
+    t('landing:pricing.f8'),
+    t('landing:pricing.f9'),
   ];
 
   return (
     <div className="min-h-screen bg-base-100 transition-colors duration-300 font-sans text-base-content">
       <SEO
-        title="Management Software for Dentists"
-        description="The all-in-one platform for modern dentists. Manage patient records, clinical sessions, and earnings with ease."
+        title={t('landing:seo.title')}
+        description={t('landing:seo.description')}
         jsonLd={jsonLd}
       />
 
       <PublicNavbar />
 
-      {/* ── 1. HERO SECTION ── */}
-      <section className="relative overflow-hidden pt-4 pb-8 sm:pt-6 sm:pb-12 lg:pt-8 lg:pb-14">
+      {/* ── 1. OUR DOCTORS (LIVE PORTFOLIOS) ── */}
+      <OurDoctorsSection />
+
+      {/* ── 2. HERO SECTION ── */}
+      <section id="hero" className="relative overflow-hidden pt-4 pb-8 sm:pt-6 sm:pb-12 lg:pt-8 lg:pb-14">
         {/* Abstract Background Design */}
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-3xl -mr-64 -mt-24 pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-sky-500/5 rounded-full blur-3xl -ml-32 -mb-32 pointer-events-none" />
@@ -451,8 +454,8 @@ export default function LandingPage() {
                 className="text-sm sm:text-lg text-base-content/70 leading-relaxed mb-4 sm:mb-5 max-w-xl mx-auto lg:mx-0 font-medium"
               >
                 {isArabic
-                  ? 'المنصة السحابية المتكاملة لأطباء الأسنان. إدارة ملفات المرضى، الإيرادات، ومحفظة حالاتك السريرية برابط مخصص واحترافي.'
-                  : 'DentStory is the all-in-one clinical  designed for Dentists. Manage patients, analyze revenue, and showcase your portfolio with a custom branded link.'}
+                  ? 'المنصة المتكاملة لإدارة عيادتك، من المرضى والإيرادات لحد توثيق حالاتك وبناء بورتفوليو احترافي برابط خاص بيك.'
+                  : 'The all-in-one platform to manage your clinic—from patients and revenue to documenting your cases and building a professional portfolio with your own custom link.'}
               </motion.p>
 
               {/* ── Live Portfolio Link Generator Input Card ── */}
@@ -983,15 +986,18 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="inline-flex items-center gap-2 bg-base-100 text-base-content/70 px-4 py-2 rounded-full text-xs font-black uppercase tracking-widest mb-6 border border-neutral-light"
+              className={`inline-flex items-center gap-2 bg-base-100 text-base-content/70 px-4 py-2 rounded-full text-xs font-black mb-6 border border-neutral-light ${isArabic ? '' : 'uppercase tracking-widest'}`}
             >
-              How it works
+              {t('landing:howItWorks.badge')}
             </motion.div>
             <h2 className="text-4xl md:text-6xl font-black text-base-content tracking-tight mb-6">
-              See DentStory <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-sky-400">in Action</span>
+              {t('landing:howItWorks.title')}{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-sky-400">
+                {t('landing:howItWorks.titleGradient')}
+              </span>
             </h2>
             <p className="text-base-content/70 font-medium max-w-2xl mx-auto text-lg md:text-xl leading-relaxed">
-              Watch this quick demo to see how easy it is to manage your clinics, patients, portfolio, and financial records all in one place.
+              {t('landing:howItWorks.subtitle')}
             </p>
           </div>
 
@@ -1003,7 +1009,7 @@ export default function LandingPage() {
             className="relative w-full max-w-5xl mx-auto rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden border border-neutral-light shadow-[0_0_80px_rgba(0,198,255,0.15)] bg-base-100"
           >
             {/* Mac-style Window Header */}
-            <div className="h-10 md:h-12 bg-base-200 flex items-center px-4 md:px-5 gap-4 border-b border-neutral-light">
+            <div className="h-10 md:h-12 bg-base-200 flex items-center px-4 md:px-5 gap-4 border-b border-neutral-light" dir="ltr">
               <div className="flex gap-1.5 md:gap-2">
                 <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-red-500/80" />
                 <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-amber-500/80" />
@@ -1024,7 +1030,7 @@ export default function LandingPage() {
                 src="/dentstory mobile demo sound-.mp4"
                 className="absolute top-0 left-0 w-full h-full"
                 controls
-                title="DentStory Demo Video"
+                title={t('landing:howItWorks.videoTitle')}
               />
             </div>
           </motion.div>
@@ -1033,117 +1039,13 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── 2. PORTFOLIO SHOWCASE ── */}
-      <section id="portfolio" className="bg-[#0A66C2] py-8 sm:py-12 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-[600px] h-full bg-white opacity-[0.03] skew-x-[-20deg] translate-x-32" />
-        <div className="max-w-7xl mx-auto px-4 md:px-8 relative z-10 flex flex-col lg:flex-row items-center gap-8 lg:gap-12">
-          <div className="flex-1 text-center lg:text-left">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="inline-flex items-center gap-2 bg-white/10 text-white px-4 py-2 rounded-full text-xs font-black uppercase tracking-widest mb-6 border border-white/20"
-            >
-              <Sparkles size={14} className="fill-current" />
-              Public Doctor Portfolio
-            </motion.div>
-            <h2 className="text-4xl md:text-5xl font-black text-white mb-6 leading-tight">Your Clinical Identity,<br />Beautifully Showcased.</h2>
-            <p className="text-lg text-white/80 leading-relaxed max-w-xl mb-8 font-medium">
-              Turn your everyday sessions into a public professional storefront. DentStory automatically builds a beautiful, SEO-optimized portfolio from your clinical records to share with patients and peers.
-            </p>
-
-            <div className="flex flex-col gap-4 mb-10 max-w-lg mx-auto lg:mx-0 text-left">
-              {[
-                "One-click for case publishing",
-                "Built-in Before & After galleries",
-                "Shareable custom portfolio link",
-              ].map((feature, idx) => (
-                <div key={idx} className="flex items-center gap-3 text-white">
-                  <CheckCircle2 size={20} className="text-white shrink-0 opacity-80" />
-                  <span className="font-bold">{feature}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
-              <a
-                href="https://dentstory.site/portfolio/dr-mohamed-farid"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-8 py-4 bg-white text-[#0A66C2] text-base sm:text-lg font-black rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-black/10 flex items-center gap-2 w-full sm:w-auto justify-center"
-              >
-                View Live Example <ArrowRight size={20} />
-              </a>
-            </div>
-          </div>
-          <div className="flex-1 w-full max-w-sm mx-auto lg:mx-0">
-            <a
-              href="https://dentstory.site/portfolio/dr-mohamed-farid"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block group relative"
-            >
-              {/* Glow effect behind card */}
-              <div className="absolute -inset-1 bg-gradient-to-r from-primary to-sky-500 rounded-3xl blur opacity-25 group-hover:opacity-50 transition duration-500"></div>
-
-              <div className="relative bg-base-200 rounded-3xl p-5 shadow-2xl border border-neutral-light group-hover:scale-[1.02] transition-all duration-300">
-
-                <div className="aspect-[4/3] rounded-2xl bg-base-100 overflow-hidden relative mb-5 border border-neutral-light group-hover:shadow-lg transition-all duration-500">
-                  <img
-                    src="/doctorfarid.jpeg"
-                    alt="Doctor Profile"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  />
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-                  <div className="absolute bottom-3 right-3 bg-[#0A66C2] text-white px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1 z-10">
-                    <p className="text-[9px] font-black uppercase tracking-widest">one of doctors portfolio </p>
-                  </div>
-                </div>
-
-                <div className="px-2 pb-2">
-                  <div className="flex items-center gap-4 mb-4">
-                    <div>
-                      <h3 className="text-base-content font-black text-xl leading-tight group-hover:text-primary transition-colors">
-                        {demoPortfolio?.dentist?.name ? `Dr. ${demoPortfolio.dentist.name}` : 'Dr. Mohamed Farid'}
-                      </h3>
-                      <p className="text-base-content/60 text-[10px] font-bold uppercase tracking-widest mt-1">
-                        {demoPortfolio?.services?.length > 0 ? demoPortfolio.services[0] : 'Implants & Esthetics'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t border-neutral-light">
-                    <div className="flex gap-6">
-                      <div>
-                        <p className="text-xs font-black text-base-content">{demoPortfolio?.pagination?.totalItems || 24}</p>
-                        <p className="text-[9px] text-base-content/50 uppercase tracking-widest font-bold">Cases</p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-black text-base-content">{demoPortfolio?.yearsOfExperience || 8}yr</p>
-                        <p className="text-[9px] text-base-content/50 uppercase tracking-widest font-bold">Exp.</p>
-                      </div>
-                    </div>
-                    <div className="w-10 h-10 rounded-full bg-base-100 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-content transition-colors">
-                      <ArrowRight size={18} className="text-base-content/60 group-hover:text-primary-content transition-colors" />
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-            </a>
-          </div>
-        </div>
-      </section>
-
       {/* ── 3. FEATURE MISSION ── */}
       <section id="features" className="bg-base-200 py-16 sm:py-24 border-y border-neutral-light">
         <div className="max-w-7xl mx-auto px-4 md:px-8">
           <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-20">
-            <h2 className="text-4xl md:text-5xl font-black text-base-content mb-6 tracking-tight">DentStory features.</h2>
+            <h2 className="text-4xl md:text-5xl font-black text-base-content mb-6 tracking-tight">{t('landing:features.title')}</h2>
             <p className="text-lg text-base-content/70 font-medium leading-relaxed">
-              Every feature in DentStory is designed to solve a friction point in the surgical and clinical workflow. Zero fluff, maximum performance.
+              {t('landing:features.subtitle')}
             </p>
           </div>
 
@@ -1157,7 +1059,7 @@ export default function LandingPage() {
                 <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-base-200 flex items-center justify-center text-primary mb-4 sm:mb-6 shadow-sm group-hover:bg-primary group-hover:text-primary-content transition-all border border-neutral-light">
                   <f.icon size={20} className="sm:w-6 sm:h-6" />
                 </div>
-                <p className="text-[8px] sm:text-[10px] font-black uppercase text-primary tracking-tighter sm:tracking-widest mb-1 sm:mb-2 opacity-70">{f.category}</p>
+                <p className={`text-[8px] sm:text-[10px] font-black text-primary mb-1 sm:mb-2 opacity-70 ${isArabic ? '' : 'uppercase tracking-tighter sm:tracking-widest'}`}>{f.category}</p>
                 <h3 className="text-sm sm:text-xl font-bold text-base-content mb-2 sm:mb-4 leading-tight">{f.title}</h3>
                 <p className="text-[10px] sm:text-sm text-base-content/70 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">
                   {f.description}
@@ -1175,25 +1077,25 @@ export default function LandingPage() {
 
             {/* Pricing Left */}
             <div className="p-10 lg:p-16 flex-1 bg-[#0A66C2] text-white relative">
-              <div className="absolute top-0 right-0 p-8">
+              <div className="absolute top-0 end-0 p-8">
                 <Heart size={40} className="text-white/20 fill-white/10" />
               </div>
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-white/70 mb-4">Our Commitment</p>
-              <h2 className="text-4xl lg:text-6xl font-black mb-8 leading-tight">Free. <br />for Early Users. <br />Join Now..</h2>
+              <p className={`text-xs font-black text-white/70 mb-4 ${isArabic ? '' : 'uppercase tracking-[0.3em]'}`}>{t('landing:pricing.badge')}</p>
+              <h2 className="text-4xl lg:text-6xl font-black mb-8 leading-tight whitespace-pre-line">{t('landing:pricing.title')}</h2>
               <p className="text-lg text-white/85 font-medium leading-relaxed max-w-sm mb-12">
-                DentStory is built by a dentist for the surgical family. We don't believe in limits or high access fees for critical clinical data.
+                {t('landing:pricing.subtitle')}
               </p>
               <div className="flex items-center gap-4 py-8 border-t border-white/15">
                 <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center">
                   <DollarSign size={24} className="text-white" />
                 </div>
-                <p className="text-sm font-bold uppercase tracking-widest">0 Hidden Fees • $0 Access Cost</p>
+                <p className={`text-sm font-bold ${isArabic ? '' : 'uppercase tracking-widest'}`}>{t('landing:pricing.noHiddenFees')}</p>
               </div>
             </div>
 
             {/* Pricing Right */}
             <div className="p-10 lg:p-16 flex-1 bg-base-200">
-              <h3 className="text-2xl font-black text-base-content mb-8">What's included?</h3>
+              <h3 className="text-2xl font-black text-base-content mb-8">{t('landing:pricing.whatsIncluded')}</h3>
               <div className="grid sm:grid-cols-2 gap-4 mb-12">
                 {pricingFeatures.map((f, i) => (
                   <div key={i} className="flex items-center gap-3">
@@ -1206,9 +1108,9 @@ export default function LandingPage() {
                 onClick={handleCTA}
                 className="w-full py-4 sm:py-5 bg-primary text-primary-content text-base sm:text-lg font-black rounded-2xl hover:scale-[1.01] active:scale-95 transition-all"
               >
-                Start Your denta Story
+                {t('landing:pricing.ctaStart')}
               </button>
-              <p className="text-center text-[10px] font-bold uppercase tracking-widest text-base-content/40 mt-4">Takes 30 seconds • No Card needed</p>
+              <p className={`text-center text-[10px] font-bold text-base-content/40 mt-4 ${isArabic ? '' : 'uppercase tracking-widest'}`}>{t('landing:pricing.quickNote')}</p>
             </div>
 
           </div>
@@ -1218,22 +1120,23 @@ export default function LandingPage() {
       {/* ── 5. FINAL MISSION ── */}
       <section className="bg-base-200 py-16 sm:py-24 border-t border-neutral-light">
         <div className="max-w-4xl mx-auto px-4 md:px-8 text-center">
-          <h2 className="text-4xl md:text-5xl font-black text-base-content mb-8">Ready to take your career to the next level?</h2>
+          <h2 className="text-4xl md:text-5xl font-black text-base-content mb-8">{t('landing:finalMission.title')}</h2>
           <p className="text-xl text-base-content/70 mb-12 leading-relaxed font-medium">
-            Join the clinical family today. Streamline your sessions, track your growth, and showcase your expertise in one beautiful workspace.
+            {t('landing:finalMission.subtitle')}
           </p>
           <button
             onClick={handleCTA}
             className="w-full sm:w-auto px-10 sm:px-12 py-4 sm:py-5 bg-primary text-primary-content text-lg sm:text-xl font-black rounded-2xl hover:scale-[1.05] active:scale-95 transition-all"
           >
-            Get Started for Free
+            {t('landing:finalMission.ctaGetStarted')}
           </button>
 
           {/* ── Simple Support Hub ── */}
           <div id="feedback" className="mt-16 sm:mt-24 text-center max-w-xl mx-auto px-4">
-            <h3 className="text-2xl font-black text-base-content mb-4 "> Support.</h3>
+            <h3 className="text-2xl font-black text-base-content mb-4">{t('landing:finalMission.supportTitle')}</h3>
             <p className="text-base-content/70 text-sm font-medium mb-10 leading-relaxed">
-              Have feedback, need advice, or ran into an issue? Reach out to us.            </p>
+              {t('landing:finalMission.supportSubtitle')}
+            </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
@@ -1242,13 +1145,13 @@ export default function LandingPage() {
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-emerald-500 text-white text-sm font-black hover:scale-[1.02] active:scale-95 transition-all w-full sm:w-auto justify-center"
               >
-                <WhatsAppIcon size={18} /> WhatsApp
+                <WhatsAppIcon size={18} /> {t('landing:finalMission.whatsapp')}
               </a>
               <a
                 href="mailto:omarselema52@gmail.com?subject=DentStory Feedback"
                 className="flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-base-100 text-base-content text-sm font-black border border-neutral-light hover:bg-base-content/5 active:scale-95 transition-all w-full sm:w-auto justify-center"
               >
-                <Mail size={18} /> Gmail
+                <Mail size={18} /> {t('landing:finalMission.gmail')}
               </a>
             </div>
           </div>
@@ -1264,15 +1167,15 @@ export default function LandingPage() {
             initial={{ opacity: 0, x: 100 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 100 }}
-            className="fixed bottom-6 right-6 z-[60] bg-base-200 p-4 rounded-3xl border border-neutral-light shadow-xl flex items-center gap-4 cursor-pointer hover:scale-[1.02] transition-transform"
+            className="fixed bottom-6 end-6 z-[60] bg-base-200 p-4 rounded-3xl border border-neutral-light shadow-xl flex items-center gap-4 cursor-pointer hover:scale-[1.02] transition-transform"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           >
             <div className="w-10 h-10 rounded-2xl bg-sky-500 flex items-center justify-center text-white">
               <SmartphoneIcon size={20} />
             </div>
-            <div className="pr-2">
-              <p className="text-[10px] font-black uppercase tracking-widest text-base-content">Install App</p>
-              <p className="text-[9px] text-base-content/60 font-bold whitespace-nowrap">Tap "Add to Home Screen" in browser</p>
+            <div className="pe-2">
+              <p className={`text-[10px] font-black text-base-content ${isArabic ? '' : 'uppercase tracking-widest'}`}>{t('landing:finalMission.stickyPwaTitle')}</p>
+              <p className="text-[9px] text-base-content/60 font-bold whitespace-nowrap">{t('landing:finalMission.stickyPwaSubtitle')}</p>
             </div>
           </motion.div>
         )}

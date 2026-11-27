@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { Building2, MapPin, Percent, Plus, Clock, Zap, Trash2, Pencil } from 'lucide-react';
 import { useClinics, useDeleteClinic } from '../hooks/useClinics';
 import { useFixedSalaries, useCreateFixedSalary, useUpdateFixedSalary, useDeleteFixedSalary } from '../hooks/useFixedSalary';
@@ -10,16 +11,19 @@ import PageHeader from '../components/common/PageHeader';
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const formatTime = (timeStr) => {
-  if (!timeStr) return '';
-  const [hours, minutes] = timeStr.split(':');
-  const hour = parseInt(hours);
-  const ampm = hour >= 12 ? 'PM' : 'AM';
-  const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-  return `${displayHour}:${minutes} ${ampm}`;
-};
-
 export default function ClinicsPage() {
+  const { t, i18n } = useTranslation(['clinics', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
+
+  const formatTime = (timeStr) => {
+    if (!timeStr) return '';
+    const [hours, minutes] = timeStr.split(':');
+    const hour = parseInt(hours, 10);
+    const ampm = hour >= 12 ? t('common:time.pm') : t('common:time.am');
+    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+    return `${displayHour}:${minutes} ${ampm}`;
+  };
+
   const { data, isLoading } = useClinics();
   const { mutate: deleteClinic, isPending: isDeleting } = useDeleteClinic();
   const { data: fixedSalaries } = useFixedSalaries();
@@ -29,7 +33,7 @@ export default function ClinicsPage() {
 
   const [showAdd, setShowAdd] = useState(false);
   const [clinicToEdit, setClinicToEdit] = useState(null);
-  
+
   const [editingSalaryClinicId, setEditingSalaryClinicId] = useState(null);
   const [salaryAmount, setSalaryAmount] = useState('');
   const [salaryDay, setSalaryDay] = useState('');
@@ -48,8 +52,8 @@ export default function ClinicsPage() {
     <div className="space-y-6">
       {/* Header */}
       <PageHeader
-        title="Clinics"
-        subtitle="Manage the clinics you work at"
+        title={t('title')}
+        subtitle={t('subtitle')}
         actionComponent={
           <button
             onClick={() => {
@@ -59,7 +63,7 @@ export default function ClinicsPage() {
             className="btn bg-primary hover:bg-primary/90 text-white font-bold border-0 shadow-sm rounded-xl px-5 h-10 min-h-0"
           >
             <Plus size={16} />
-            Add Clinic
+            {t('addClinic')}
           </button>
         }
       />
@@ -69,13 +73,13 @@ export default function ClinicsPage() {
         <div>
           <div className="flex items-center gap-2 mb-3">
             <Zap size={18} className="text-primary" />
-            <h2 className="text-lg font-bold text-base-content">Today's Shifts</h2>
+            <h2 className="text-lg font-bold text-base-content">{t('todaysShifts')}</h2>
           </div>
 
           {todaysShifts.length === 0 ? (
             <Card className="text-center py-6">
               <p className="text-base-content/70 text-sm">
-                ✨ No clinic shifts today. Enjoy your well-deserved rest!
+                {t('noClinicShiftsToday')}
               </p>
             </Card>
           ) : (
@@ -126,7 +130,7 @@ export default function ClinicsPage() {
       ) : clinics.length === 0 ? (
         <Card className="text-center py-16">
           <Building2 size={48} className="text-base-content/30 mx-auto mb-4" />
-          <p className="text-base-content/70">No clinics yet. Add your first clinic to get started.</p>
+          <p className="text-base-content/70">{t('emptyClinicsText')}</p>
         </Card>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -153,19 +157,19 @@ export default function ClinicsPage() {
                         setShowAdd(true);
                       }}
                       className="p-1.5 text-base-content/40 hover:text-primary hover:bg-primary/10 rounded-lg transition-colors border-0"
-                      title="Edit Clinic"
+                      title={t('actions.editClinic')}
                     >
                       <Pencil size={16} />
                     </button>
                     <button
                       onClick={() => {
-                        if (window.confirm(`Are you sure you want to delete ${clinic.name}?`)) {
+                        if (window.confirm(t('deleteConfirm', { name: clinic.name }))) {
                           deleteClinic(clinic._id);
                         }
                       }}
                       disabled={isDeleting}
                       className="p-1.5 text-base-content/40 hover:text-error hover:bg-error/10 rounded-lg transition-colors border-0"
-                      title="Delete Clinic"
+                      title={t('actions.deleteClinic')}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -183,37 +187,37 @@ export default function ClinicsPage() {
 
                 {/* Fixed Salary Section */}
                 <div className="mt-4 pt-4 border-t border-neutral-light">
-                  <p className="text-xs font-semibold text-base-content/60 uppercase mb-2 flex items-center gap-1">
-                    Fixed Salary
+                  <p className={`text-xs font-semibold text-base-content/60 mb-2 flex items-center gap-1 ${isRtl ? '' : 'uppercase'}`}>
+                    {t('fields.fixedSalary')}
                   </p>
-                  
+
                   {(() => {
                     const fixedSalary = fixedSalaries?.find(fs => fs.clinic_id?._id === clinic._id || fs.clinic_id === clinic._id);
-                    
+
                     if (editingSalaryClinicId === clinic._id) {
                       return (
                         <div className="bg-base-100/50 p-2 rounded-lg space-y-2">
-                          <input 
-                            type="number" 
-                            placeholder="Amount (EGP)" 
+                          <input
+                            type="number"
+                            placeholder={t('fields.amountEgp')}
                             value={salaryAmount}
                             onChange={(e) => setSalaryAmount(e.target.value)}
                             className="input input-xs w-full"
                           />
-                          <input 
-                            type="number" 
-                            placeholder="Salary Day (1-28)" 
+                          <input
+                            type="number"
+                            placeholder={t('fields.salaryDay')}
                             min="1" max="28"
                             value={salaryDay}
                             onChange={(e) => setSalaryDay(e.target.value)}
                             className="input input-xs w-full"
                           />
                           <div className="flex gap-2">
-                            <button 
+                            <button
                               disabled={!salaryAmount || Number(salaryAmount) <= 0 || !salaryDay || Number(salaryDay) < 1 || Number(salaryDay) > 28}
                               onClick={() => {
                                 if (fixedSalary) {
-                                  updateFixedSalary({ id: fixedSalary._id, data: { amount: salaryAmount, salary_day: salaryDay }});
+                                  updateFixedSalary({ id: fixedSalary._id, data: { amount: salaryAmount, salary_day: salaryDay } });
                                 } else {
                                   createFixedSalary({ clinic_id: clinic._id, amount: salaryAmount, salary_day: salaryDay });
                                 }
@@ -221,13 +225,13 @@ export default function ClinicsPage() {
                               }}
                               className="btn btn-xs btn-primary flex-1 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              Save
+                              {t('common:actions.save')}
                             </button>
-                            <button 
+                            <button
                               onClick={() => setEditingSalaryClinicId(null)}
                               className="btn btn-xs btn-ghost flex-1"
                             >
-                              Cancel
+                              {t('common:actions.cancel')}
                             </button>
                           </div>
                         </div>
@@ -238,11 +242,11 @@ export default function ClinicsPage() {
                       return (
                         <div className="flex items-center justify-between bg-success/10 p-2 rounded-lg border border-success/20">
                           <div>
-                            <p className="text-sm font-bold text-success">{fixedSalary.amount} EGP</p>
-                            <p className="text-[10px] text-success/70">Day {fixedSalary.salary_day}</p>
+                            <p className="text-sm font-bold text-success">{fixedSalary.amount} {t('common:currency')}</p>
+                            <p className="text-[10px] text-success/70">{t('salaryDayBadge', { day: fixedSalary.salary_day })}</p>
                           </div>
                           <div className="flex gap-1">
-                            <button 
+                            <button
                               onClick={() => {
                                 setSalaryAmount(fixedSalary.amount);
                                 setSalaryDay(fixedSalary.salary_day);
@@ -252,9 +256,9 @@ export default function ClinicsPage() {
                             >
                               <Pencil size={14} />
                             </button>
-                            <button 
+                            <button
                               onClick={() => {
-                                if(window.confirm('Are you sure you want to remove this fixed salary?')) {
+                                if (window.confirm(t('removeSalaryConfirm'))) {
                                   deleteFixedSalary(fixedSalary._id);
                                 }
                               }}
@@ -268,7 +272,7 @@ export default function ClinicsPage() {
                     }
 
                     return (
-                      <button 
+                      <button
                         onClick={() => {
                           setSalaryAmount('');
                           setSalaryDay('');
@@ -276,7 +280,7 @@ export default function ClinicsPage() {
                         }}
                         className="btn btn-xs w-full border-dashed border-primary/30 text-primary hover:bg-primary/10"
                       >
-                        <Plus size={14} /> Add Fixed Salary
+                        <Plus size={14} /> {t('actions.addFixedSalary')}
                       </button>
                     );
                   })()}
@@ -284,9 +288,9 @@ export default function ClinicsPage() {
 
                 {clinic.working_days && clinic.working_days.length > 0 && (
                   <div className="mt-4 pt-4 border-t border-neutral-light">
-                    <p className="text-xs font-semibold text-base-content/60 uppercase mb-2 flex items-center gap-1">
+                    <p className={`text-xs font-semibold text-base-content/60 mb-2 flex items-center gap-1 ${isRtl ? '' : 'uppercase'}`}>
                       <Clock size={12} />
-                      Working Hours
+                      {t('fields.workingHours')}
                     </p>
                     <div className="space-y-1">
                       {clinic.working_days.map((shift, idx) => (
@@ -294,7 +298,7 @@ export default function ClinicsPage() {
                           key={idx}
                           className="text-xs text-base-content/70 flex items-center justify-between px-2 py-1.5 rounded bg-base-100/50"
                         >
-                          <span className="font-medium">{shift.day}</span>
+                          <span className="font-medium">{t(`days.${shift.day?.toLowerCase()}`, shift.day)}</span>
                           <span className="text-base-content/60">
                             {formatTime(shift.start_time)} - {formatTime(shift.end_time)}
                           </span>
@@ -309,9 +313,9 @@ export default function ClinicsPage() {
         </div>
       )}
 
-      <AddClinicModal 
-        open={showAdd} 
-        onClose={() => { setShowAdd(false); setClinicToEdit(null); }} 
+      <AddClinicModal
+        open={showAdd}
+        onClose={() => { setShowAdd(false); setClinicToEdit(null); }}
         clinic={clinicToEdit}
         fixedSalary={clinicToEdit ? fixedSalaries?.find(fs => fs.clinic_id?._id === clinicToEdit._id || fs.clinic_id === clinicToEdit._id) : null}
       />

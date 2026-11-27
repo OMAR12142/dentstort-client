@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ListChecks, Plus, Check, X, Pencil, Trash2, CheckCircle, CircleDashed, GripVertical } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ArrowLeft, ListChecks, Plus, Check, X, Pencil, Trash2, CheckCircle, CircleDashed } from 'lucide-react';
 import { usePatient, useUpdatePatient } from '../hooks/usePatients';
 import Card from '../components/Card';
 
 export default function TreatmentPlanPage() {
+  const { t, i18n } = useTranslation(['patients', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: patient, isLoading } = usePatient(id);
@@ -25,8 +28,8 @@ export default function TreatmentPlanPage() {
   if (!patient) {
     return (
       <div className="text-center py-20">
-        <p className="text-base-content/50">Patient not found.</p>
-        <button onClick={() => navigate(-1)} className="btn btn-sm btn-ghost mt-4">Go Back</button>
+        <p className="text-base-content/50">{t('patientNotFound')}</p>
+        <button onClick={() => navigate(-1)} className="btn btn-sm btn-ghost mt-4">{t('common:actions.goBack')}</button>
       </div>
     );
   }
@@ -45,7 +48,7 @@ export default function TreatmentPlanPage() {
   };
 
   const handleDeletePlanItem = (idx) => {
-    if (!window.confirm("Remove this step from the treatment plan?")) return;
+    if (!window.confirm(t('messages.removeStepConfirm'))) return;
     const newPlan = plan.filter((_, i) => i !== idx);
     updatePatient({ id: patient._id, data: { treatment_plan: newPlan } });
   };
@@ -73,7 +76,7 @@ export default function TreatmentPlanPage() {
   };
 
   const handleClearCompleted = () => {
-    if (!window.confirm("Remove all completed steps?")) return;
+    if (!window.confirm(t('messages.removeCompletedStepsConfirm'))) return;
     const newPlan = plan.filter(item => !item.isCompleted);
     updatePatient({ id: patient._id, data: { treatment_plan: newPlan } });
   };
@@ -86,11 +89,11 @@ export default function TreatmentPlanPage() {
           onClick={() => navigate(`/patients/${id}`)}
           className="w-10 h-10 rounded-xl bg-base-200 hover:bg-primary/10 flex items-center justify-center text-base-content/60 hover:text-primary transition-all shrink-0"
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={18} className="rtl:rotate-180" />
         </button>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl sm:text-2xl font-black text-base-content tracking-tight break-all [overflow-wrap:anywhere]">
-            Treatment Plan
+            {t('treatmentPlan.title')}
           </h1>
           <p className="text-sm text-base-content/50 break-all [overflow-wrap:anywhere]">
             {patient.name}
@@ -108,7 +111,7 @@ export default function TreatmentPlanPage() {
             </div>
             <div>
               <p className="text-xl lg:text-2xl font-black text-base-content">{plan.length}</p>
-              <p className="text-[10px] lg:text-xs uppercase font-bold text-base-content/40 tracking-wider">Total Steps</p>
+              <p className={`text-[10px] lg:text-xs font-bold text-base-content/40 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('stats.totalSteps')}</p>
             </div>
           </div>
         </Card>
@@ -121,7 +124,7 @@ export default function TreatmentPlanPage() {
             </div>
             <div>
               <p className="text-xl lg:text-2xl font-black text-emerald-600 dark:text-emerald-400">{completedCount}</p>
-              <p className="text-[10px] lg:text-xs uppercase font-bold text-base-content/40 tracking-wider">Completed</p>
+              <p className={`text-[10px] lg:text-xs font-bold text-base-content/40 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('treatmentPlan.completed')}</p>
             </div>
           </div>
         </Card>
@@ -134,7 +137,7 @@ export default function TreatmentPlanPage() {
             </div>
             <div>
               <p className="text-xl lg:text-2xl font-black text-amber-600 dark:text-amber-400">{pendingCount}</p>
-              <p className="text-[10px] lg:text-xs uppercase font-bold text-base-content/40 tracking-wider">Pending</p>
+              <p className={`text-[10px] lg:text-xs font-bold text-base-content/40 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('treatmentPlan.pending')}</p>
             </div>
           </div>
         </Card>
@@ -159,7 +162,7 @@ export default function TreatmentPlanPage() {
             </div>
             <div>
               <p className="text-xl lg:text-2xl font-black text-base-content">{progressPercent}<span className="text-sm text-base-content/30">%</span></p>
-              <p className="text-[10px] lg:text-xs uppercase font-bold text-base-content/40 tracking-wider">Progress</p>
+              <p className={`text-[10px] lg:text-xs font-bold text-base-content/40 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('treatmentPlan.progress')}</p>
             </div>
           </div>
         </Card>
@@ -183,7 +186,7 @@ export default function TreatmentPlanPage() {
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-light/30">
           <h2 className="text-base font-bold text-base-content flex items-center gap-2">
             <ListChecks size={18} className="text-indigo-500" />
-            Plan Steps
+            {t('sections.planSteps')}
           </h2>
           {completedCount > 0 && (
             <button
@@ -191,7 +194,7 @@ export default function TreatmentPlanPage() {
               className="btn btn-xs btn-ghost text-error/50 hover:text-error hover:bg-error/10 rounded-lg gap-1"
             >
               <Trash2 size={12} />
-              Clear {completedCount} done
+              {t('actions.clearCompleted', { count: completedCount })}
             </button>
           )}
         </div>
@@ -203,8 +206,8 @@ export default function TreatmentPlanPage() {
               <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center mx-auto mb-4">
                 <ListChecks size={32} className="text-indigo-300 dark:text-indigo-600" />
               </div>
-              <p className="text-base font-semibold text-base-content/50">No treatment steps yet</p>
-              <p className="text-sm text-base-content/30 mt-1">Add your first step using the input below</p>
+              <p className="text-base font-semibold text-base-content/50">{t('emptyState.noTreatmentSteps')}</p>
+              <p className="text-sm text-base-content/30 mt-1">{t('emptyState.addFirstStep')}</p>
             </div>
           ) : (
             plan.map((item, idx) => (
@@ -235,15 +238,15 @@ export default function TreatmentPlanPage() {
                       <button
                         onClick={() => handleSaveEditPlanItem(idx)}
                         className="btn btn-sm bg-success/10 text-success hover:bg-success hover:text-white border-0 rounded-lg px-3"
-                        title="Save"
+                        title={t('common:actions.save')}
                       >
                         <Check size={14} />
-                        <span className="hidden lg:inline text-xs">Save</span>
+                        <span className="hidden lg:inline text-xs">{t('common:actions.save')}</span>
                       </button>
                       <button
                         onClick={() => setEditingPlanIndex(null)}
                         className="btn btn-sm btn-ghost text-base-content/40 hover:text-error rounded-lg"
-                        title="Cancel"
+                        title={t('common:actions.cancel')}
                       >
                         <X size={14} />
                       </button>
@@ -284,14 +287,14 @@ export default function TreatmentPlanPage() {
                       <button
                         onClick={(e) => { e.stopPropagation(); handleStartEditPlanItem(idx, item.text); }}
                         className="p-2 rounded-lg text-base-content/25 hover:text-primary hover:bg-primary/5 transition-all"
-                        title="Edit step"
+                        title={t('actions.editStep')}
                       >
                         <Pencil size={14} />
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); handleDeletePlanItem(idx); }}
                         className="p-2 rounded-lg text-base-content/25 hover:text-error hover:bg-error/5 transition-all"
-                        title="Delete step"
+                        title={t('actions.deleteStep')}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -312,7 +315,7 @@ export default function TreatmentPlanPage() {
             <input
               type="text"
               className="input input-sm lg:input-md input-bordered flex-1 rounded-xl focus:border-indigo-400 min-w-0 bg-base-100"
-              placeholder="Add new step (e.g. Scaling, Upper Right Molar Fill, Crown Prep...)"
+              placeholder={t('actions.addPlanStep')}
               value={newPlanItem}
               onChange={(e) => setNewPlanItem(e.target.value)}
               disabled={isUpdating}
@@ -323,7 +326,7 @@ export default function TreatmentPlanPage() {
               className="btn btn-sm lg:btn-md bg-primary cursor-pointer text-white border-0 rounded-xl px-4 lg:px-6 gap-1.5"
             >
               <Plus size={16} />
-              <span className="hidden sm:inline">Add Step</span>
+              <span className="hidden sm:inline">{t('actions.addStep')}</span>
             </button>
           </form>
         </div>

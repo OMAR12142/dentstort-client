@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Search, ArrowLeft, Home } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import Card from '../Card';
 
 export default function NotFound() {
+  const { t } = useTranslation('common');
+
   return (
     <div className="relative flex flex-col items-center justify-center min-h-[80vh] px-4 overflow-hidden">
       {/* Massive subtle background 404 */}
@@ -30,10 +33,10 @@ export default function NotFound() {
           </motion.div>
           
           <h1 className="text-2xl font-bold text-base-content tracking-tight mb-2">
-            Page Not Found
+            {t('notFound.title')}
           </h1>
           <p className="text-base-content/70 text-sm mb-8 leading-relaxed">
-            The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.
+            {t('notFound.description')}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -41,15 +44,15 @@ export default function NotFound() {
               onClick={() => window.history.back()}
               className="btn btn-outline btn-primary font-semibold rounded-lg flex-1 gap-2 border-neutral-light"
             >
-              <ArrowLeft size={18} />
-              Go Back
+              <ArrowLeft size={18} className="rtl:rotate-180" />
+              {t('actions.goBack')}
             </button>
             <Link
               to="/"
               className="btn btn-primary text-white border-0 shadow-none rounded-lg font-semibold flex-1 gap-2"
             >
               <Home size={18} />
-              Dashboard
+              {t('nav.dashboard')}
             </Link>
           </div>
         </Card>

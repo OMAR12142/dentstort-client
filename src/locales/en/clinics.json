@@ -1,11 +1,18 @@
 {
   "title": "Clinics",
+  "subtitle": "Manage the clinics you work at",
   "addClinic": "Add Clinic",
   "editClinic": "Edit Clinic",
   "todaysShifts": "Today's Shifts",
   "noClinicShiftsToday": "✨ No clinic shifts today. Enjoy your well-deserved rest!",
   "noClinics": "No clinics yet",
   "noClinicsDesc": "Add your first clinic to get started",
+  "emptyClinicsText": "No clinics yet. Add your first clinic to get started.",
+  "deleteConfirm": "Are you sure you want to delete {{name}}?",
+  "removeSalaryConfirm": "Are you sure you want to remove this fixed salary?",
+  "salaryDayBadge": "Day {{day}}",
+  "optional": "(Optional)",
+  "to": "to",
   "fields": {
     "clinicName": "Clinic Name",
     "namePlaceholder": "Bright Smile Dental",
@@ -21,7 +28,12 @@
   },
   "actions": {
     "addDayShift": "Add Day/Shift",
-    "addFixedSalary": "Add Fixed Salary"
+    "addFixedSalary": "Add Fixed Salary",
+    "editClinic": "Edit Clinic",
+    "deleteClinic": "Delete Clinic",
+    "removeShift": "Remove shift",
+    "saveChanges": "Save Changes",
+    "saveClinic": "Save Clinic"
   },
   "messages": {
     "noWorkingDays": "No working days added yet. Click \"Add Day/Shift\" to set your clinic hours."

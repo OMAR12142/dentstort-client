@@ -1,24 +1,12 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Search, Plus, AlertTriangle, Clock, User, Building2, FileText, Tag } from 'lucide-react';
 import { usePatients } from '../hooks/usePatients';
 import { useClinics } from '../hooks/useClinics';
 import Modal from './Modal';
 
-const APPOINTMENT_TYPES = [
-  { value: 'consultation', label: 'Consultation' },
-  { value: 'follow-up', label: 'Follow-up' },
-  { value: 'procedure', label: 'Procedure' },
-  { value: 'emergency', label: 'Emergency' },
-  { value: 'other', label: 'Other' },
-];
-
-const STATUS_OPTIONS = [
-  { value: 'scheduled', label: 'Scheduled' },
-  { value: 'confirmed', label: 'Confirmed' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'no-show', label: 'No Show' },
-];
+const APPOINTMENT_TYPES = ['consultation', 'follow-up', 'procedure', 'emergency', 'other'];
+const STATUS_OPTIONS = ['scheduled', 'confirmed', 'completed', 'cancelled', 'no-show'];
 
 export default function AppointmentModal({
   open,
@@ -32,6 +20,8 @@ export default function AppointmentModal({
   isSubmitting = false,
   onCreatePatient,
 }) {
+  const { t, i18n } = useTranslation(['appointments', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
   const isEditing = !!appointment;
 
   // Form state
@@ -54,12 +44,6 @@ export default function AppointmentModal({
   const { data: clinicsData } = useClinics();
   const patients = patientsData?.patients || [];
   const clinics = Array.isArray(clinicsData) ? clinicsData : clinicsData?.clinics || [];
-
-  // Selected patient display name
-  const selectedPatient = useMemo(() => {
-    if (!patientId) return null;
-    return patients.find((p) => p._id === patientId);
-  }, [patientId, patients]);
 
   // Reset form when modal opens/closes
   useEffect(() => {
@@ -90,17 +74,15 @@ export default function AppointmentModal({
       setNewPatientName('');
       setNewPatientPhone('');
     }
-  }, [open, appointment, defaultDate, defaultStartTime, defaultEndTime]);
+  }, [open, appointment, defaultDate, defaultStartTime, defaultEndTime, clinics]);
 
   const handleSelectPatient = (patient) => {
     setPatientId(patient._id);
     setPatientSearch(patient.name);
     setShowPatientDropdown(false);
-    
-    // Automatically select the patient's default clinic if they have one
+
     if (patient.clinic_id) {
       const pClinicId = typeof patient.clinic_id === 'object' ? patient.clinic_id._id : patient.clinic_id;
-      // Only set it if it exists in our current clinics list
       if (clinics.some(c => c._id === pClinicId)) {
         setClinicId(pClinicId);
       }
@@ -109,10 +91,10 @@ export default function AppointmentModal({
 
   const handleCreateNewPatient = () => {
     if (onCreatePatient && newPatientName.trim()) {
-      onCreatePatient({ 
-        name: newPatientName.trim(), 
+      onCreatePatient({
+        name: newPatientName.trim(),
         phone: newPatientPhone.trim(),
-        clinic_id: clinicId 
+        clinic_id: clinicId
       }, (created) => {
         setPatientId(created._id);
         setPatientSearch(created.name);
@@ -141,7 +123,7 @@ export default function AppointmentModal({
   const canSubmit = patientId && clinicId && date && startTime && endTime && !isSubmitting;
 
   return (
-    <Modal open={open} onClose={onClose} title={isEditing ? 'Edit Appointment' : 'New Appointment'} size="md">
+    <Modal open={open} onClose={onClose} title={isEditing ? t('editAppointment') : t('actions.newAppointment')} size="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Conflict Warning */}
         {conflictError && (
@@ -154,13 +136,13 @@ export default function AppointmentModal({
         {/* Patient Selection */}
         <div className="space-y-1.5">
           <label className="text-sm font-semibold text-base-content flex items-center gap-1.5">
-            <User size={14} /> Patient <span className="text-error">*</span>
+            <User size={14} /> {t('fields.patient')} <span className="text-error">*</span>
           </label>
 
           {!showNewPatientForm ? (
             <div className="relative">
               <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/40" />
+                <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/40" />
                 <input
                   type="text"
                   value={patientSearch}
@@ -170,22 +152,22 @@ export default function AppointmentModal({
                     setShowPatientDropdown(true);
                   }}
                   onFocus={() => setShowPatientDropdown(true)}
-                  placeholder="Search patients..."
-                  className="input input-bordered w-full pl-10 text-sm"
+                  placeholder={t('actions.searchPatients')}
+                  className="input input-bordered w-full ps-10 text-sm"
                 />
               </div>
 
               {showPatientDropdown && patientSearch && (
                 <div className="absolute z-50 top-full mt-1 w-full bg-base-100 border border-neutral-light rounded-lg shadow-xl max-h-48 overflow-y-auto">
                   {patients.length === 0 ? (
-                    <div className="p-3 text-center text-sm text-base-content/50">No patients found</div>
+                    <div className="p-3 text-center text-sm text-base-content/50">{t('messages.noPatientsFound')}</div>
                   ) : (
                     patients.map((p) => (
                       <button
                         key={p._id}
                         type="button"
                         onClick={() => handleSelectPatient(p)}
-                        className={`w-full text-left px-4 py-2.5 text-sm hover:bg-base-200 transition-colors flex items-center justify-between ${
+                        className={`w-full text-start px-4 py-2.5 text-sm hover:bg-base-200 transition-colors flex items-center justify-between ${
                           patientId === p._id ? 'bg-primary/10 text-primary font-semibold' : 'text-base-content'
                         }`}
                       >
@@ -202,17 +184,17 @@ export default function AppointmentModal({
                 onClick={() => setShowNewPatientForm(true)}
                 className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
               >
-                <Plus size={14} /> Add new patient
+                <Plus size={14} /> {t('actions.addNewPatient')}
               </button>
             </div>
           ) : (
             <div className="space-y-2 p-3 rounded-lg bg-base-200/50 border border-neutral-light">
-              <p className="text-xs font-bold text-base-content/60 uppercase tracking-wider">New Patient</p>
+              <p className={`text-xs font-bold text-base-content/60 ${isRtl ? '' : 'uppercase tracking-wider'}`}>{t('fields.newPatient')}</p>
               <input
                 type="text"
                 value={newPatientName}
                 onChange={(e) => setNewPatientName(e.target.value)}
-                placeholder="Patient name *"
+                placeholder={t('fields.patientNameRequired')}
                 className="input input-bordered w-full input-sm text-sm"
                 autoFocus
               />
@@ -220,7 +202,7 @@ export default function AppointmentModal({
                 type="text"
                 value={newPatientPhone}
                 onChange={(e) => setNewPatientPhone(e.target.value)}
-                placeholder="Phone (optional)"
+                placeholder={t('fields.phoneOptional')}
                 className="input input-bordered w-full input-sm text-sm"
               />
               <div className="flex gap-2">
@@ -230,14 +212,14 @@ export default function AppointmentModal({
                   disabled={!newPatientName.trim()}
                   className="btn btn-sm btn-primary"
                 >
-                  Create & Select
+                  {t('actions.createAndSelect')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowNewPatientForm(false)}
                   className="btn btn-sm btn-ghost"
                 >
-                  Cancel
+                  {t('common:actions.cancel')}
                 </button>
               </div>
             </div>
@@ -247,14 +229,14 @@ export default function AppointmentModal({
         {/* Clinic */}
         <div className="space-y-1.5">
           <label className="text-sm font-semibold text-base-content flex items-center gap-1.5">
-            <Building2 size={14} /> Clinic <span className="text-error">*</span>
+            <Building2 size={14} /> {t('fields.clinic')} <span className="text-error">*</span>
           </label>
           <select
             value={clinicId}
             onChange={(e) => setClinicId(e.target.value)}
             className="select select-bordered w-full text-sm"
           >
-            <option value="">Select clinic</option>
+            <option value="">{t('actions.selectClinic')}</option>
             {clinics.map((c) => (
               <option key={c._id} value={c._id}>{c.name}</option>
             ))}
@@ -264,7 +246,7 @@ export default function AppointmentModal({
         {/* Date & Time Row */}
         <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-base-content">Date <span className="text-error">*</span></label>
+            <label className="text-sm font-semibold text-base-content">{t('fields.date')} <span className="text-error">*</span></label>
             <input
               type="date"
               value={date}
@@ -274,7 +256,7 @@ export default function AppointmentModal({
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-base-content flex items-center gap-1">
-              <Clock size={12} /> Start <span className="text-error">*</span>
+              <Clock size={12} /> {t('fields.start')} <span className="text-error">*</span>
             </label>
             <input
               type="time"
@@ -285,7 +267,7 @@ export default function AppointmentModal({
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-base-content flex items-center gap-1">
-              <Clock size={12} /> End <span className="text-error">*</span>
+              <Clock size={12} /> {t('fields.end')} <span className="text-error">*</span>
             </label>
             <input
               type="time"
@@ -300,28 +282,28 @@ export default function AppointmentModal({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-base-content flex items-center gap-1.5">
-              <Tag size={14} /> Type
+              <Tag size={14} /> {t('fields.type')}
             </label>
             <select
               value={type}
               onChange={(e) => setType(e.target.value)}
               className="select select-bordered w-full text-sm"
             >
-              {APPOINTMENT_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
+              {APPOINTMENT_TYPES.map((val) => (
+                <option key={val} value={val}>{t(`types.${val}`)}</option>
               ))}
             </select>
           </div>
           {isEditing && (
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-base-content">Status</label>
+              <label className="text-sm font-semibold text-base-content">{t('fields.status')}</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 className="select select-bordered w-full text-sm"
               >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
+                {STATUS_OPTIONS.map((val) => (
+                  <option key={val} value={val}>{t(`statuses.${val}`)}</option>
                 ))}
               </select>
             </div>
@@ -331,12 +313,12 @@ export default function AppointmentModal({
         {/* Notes */}
         <div className="space-y-1.5">
           <label className="text-sm font-semibold text-base-content flex items-center gap-1.5">
-            <FileText size={14} /> Notes
+            <FileText size={14} /> {t('fields.notes')}
           </label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Pre-visit notes (optional)"
+            placeholder={t('fields.preVisitNotes')}
             rows={2}
             className="textarea textarea-bordered w-full text-sm resize-none"
           />
@@ -345,15 +327,15 @@ export default function AppointmentModal({
         {/* Actions */}
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className="btn btn-ghost" disabled={isSubmitting}>
-            Cancel
+            {t('common:actions.cancel')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
             {isSubmitting ? (
               <span className="loading loading-spinner loading-sm" />
             ) : isEditing ? (
-              'Update Appointment'
+              t('form.update')
             ) : (
-              'Book Appointment'
+              t('bookAppointment')
             )}
           </button>
         </div>

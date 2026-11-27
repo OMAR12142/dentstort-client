@@ -1,17 +1,26 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, X, ChevronLeft, ChevronRight,
-  Share2, Check, Briefcase, User, ZoomIn, Columns2, EyeOff
+  Share2, Check, Briefcase, User, ZoomIn, Columns2, EyeOff,
+  Image as ImageIcon, Loader2, Eye
 } from 'lucide-react';
 import { usePublicPortfolio, usePublicCase } from '../../hooks/usePortfolio';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta';
+import { useThemeStore } from '../../store/themeStore';
+import { getPortfolioTheme } from '../../utils/portfolioTheme';
 import SEO from '../../components/common/SEO';
 import SafeImage from '../../components/portfolio/SafeImage';
 import BeforeAfterSlider from '../../components/portfolio/public/BeforeAfterSlider';
+import PublicCaseCard from '../../components/portfolio/public/PublicCaseCard';
 import PublicCaseDetailSkeleton from '../../components/portfolio/public/PublicCaseDetailSkeleton';
-import { formatDoctorDisplayName } from '../../utils/portfolioFormatters';
+import CasePosterPreviewModal from '../../components/portfolio/CasePosterPreviewModal';
+import { formatDoctorDisplayName, getPhotoCaption } from '../../utils/portfolioFormatters';
+import { exportCasePoster } from '../../utils/exportCasePoster';
 
 function scrollToTopInstant() {
   try {
@@ -24,15 +33,17 @@ function scrollToTopInstant() {
 export default function PublicCaseDetailPage() {
   const { slug, caseId } = useParams();
   const navigate = useNavigate();
+  const outletCtx = useOutletContext() || {};
+  const setLayoutShowcaseStyle = outletCtx?.setShowcaseStyle;
+  const isDark = useThemeStore((s) => s.isDark);
+  const { t, i18n } = useTranslation('portfolio');
+  const isArabic = i18n.language?.startsWith('ar');
 
-  // Always start at the top when entering or switching between cases
   useEffect(() => {
     scrollToTopInstant();
   }, [slug, caseId]);
-  
-  // Fetch specific case data independently of pagination
+
   const { data: caseRes, isLoading: caseLoading, error: caseError } = usePublicCase(slug, caseId);
-  // Fetch portfolio data for "other cases" context
   const { data: portfolioRes, isLoading: portLoading } = usePublicPortfolio(slug);
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -40,17 +51,31 @@ export default function PublicCaseDetailPage() {
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [showComparison, setShowComparison] = useState(true);
+  const [isExportingPoster, setIsExportingPoster] = useState(false);
+  const [posterPreviewOpen, setPosterPreviewOpen] = useState(false);
 
   const caseData = caseRes?.case;
   const dentist = caseRes?.dentist;
 
+  const portfolioShowcaseStyle =
+    caseRes?.showcaseStyle || portfolioRes?.showcaseStyle || 'classic';
+  const theme = getPortfolioTheme(portfolioShowcaseStyle, isDark);
+
+  useEffect(() => {
+    if (typeof setLayoutShowcaseStyle === 'function' && portfolioShowcaseStyle) {
+      setLayoutShowcaseStyle(portfolioShowcaseStyle);
+    }
+  }, [portfolioShowcaseStyle, setLayoutShowcaseStyle]);
+
   const metaTitle =
-    caseData && dentist ? `${caseData.title} — Dr. ${dentist.name} | DentStory` : null;
+    caseData && dentist ? `${caseData.title} — ${formatDoctorDisplayName(dentist.name, isArabic)} | DentStory` : null;
   const metaDescription =
     caseData && dentist
       ? caseData.description
         ? caseData.description.substring(0, 150)
-        : `Clinical case detail on Dr. ${dentist.name}'s portfolio.`
+        : isArabic
+          ? `تفاصيل حالة سريرية في معرض أعمال ${formatDoctorDisplayName(dentist.name, true)}.`
+          : `Clinical case detail on ${formatDoctorDisplayName(dentist.name, false)}'s portfolio.`
       : null;
   useDocumentMeta(metaTitle, metaDescription);
 
@@ -64,8 +89,15 @@ export default function PublicCaseDetailPage() {
         <div className="w-20 h-20 bg-base-200 border border-neutral-light rounded-full flex items-center justify-center">
           <Briefcase size={32} className="text-base-content/60" />
         </div>
-        <h2 className="text-2xl font-bold text-base-content">Record Not Found</h2>
-        <button onClick={() => navigate(-1)} className="btn bg-primary text-primary-content rounded-full px-8 border-none hover:bg-primary/90">Return</button>
+        <h2 className="text-2xl font-bold text-base-content">
+          {t('public.recordNotFound', 'Record Not Found')}
+        </h2>
+        <button
+          onClick={() => navigate(-1)}
+          className="btn bg-primary text-primary-content rounded-full px-8 border-none hover:bg-primary/90"
+        >
+          {t('public.returnBtn', 'Return')}
+        </button>
       </div>
     );
   }
@@ -84,6 +116,9 @@ export default function PublicCaseDetailPage() {
 
   const sliderBeforeImage = hasExplicitBeforeAfter ? caseData.beforeImage : allImages[0];
   const sliderAfterImage = hasExplicitBeforeAfter ? caseData.afterImage : allImages[1];
+  const sliderBeforeLabel = getPhotoCaption(caseData, sliderBeforeImage, 0) || t('public.beforeBadge', 'Before');
+  const sliderAfterLabel = getPhotoCaption(caseData, sliderAfterImage, 1) || t('public.afterBadge', 'After');
+  const activeLightboxCaption = getPhotoCaption(caseData, allImages[lightboxIndex], lightboxIndex);
 
   const otherCases = portfolioRes?.cases?.filter(c => c._id !== caseId).slice(0, 3) || [];
 
@@ -103,6 +138,31 @@ export default function PublicCaseDetailPage() {
     }
   };
 
+  const handleDownloadPoster = async () => {
+    if (!caseData || isExportingPoster) return;
+    setIsExportingPoster(true);
+    try {
+      const effectivePosterStyle =
+        caseData.cardStyle && caseData.cardStyle !== 'inherit'
+          ? caseData.cardStyle
+          : portfolioShowcaseStyle;
+
+      await exportCasePoster({
+        caseData,
+        dentistName: doctorDisplayName,
+        clinicName: portfolioRes?.clinicName || '',
+        style: effectivePosterStyle,
+        isArabic,
+      });
+      toast.success(t('public.posterGenerated', 'Social poster exported successfully!'));
+    } catch (err) {
+      console.error('Failed to export case poster:', err);
+      toast.error(t('public.posterFailed', 'Failed to generate social poster.'));
+    } finally {
+      setIsExportingPoster(false);
+    }
+  };
+
   const openLightbox = (index) => {
     setLightboxIndex(index);
     setLightboxOpen(true);
@@ -113,10 +173,10 @@ export default function PublicCaseDetailPage() {
     : caseData.treatmentType
       ? [caseData.treatmentType]
       : ['General'];
-  const doctorDisplayName = formatDoctorDisplayName(dentist.name);
+  const doctorDisplayName = formatDoctorDisplayName(dentist.name, isArabic);
 
   return (
-    <div className="bg-base-100 min-h-screen pb-16 font-sans transition-colors duration-300 w-full max-w-full overflow-x-clip">
+    <div className={`${theme.pageBg} min-h-screen pb-16 font-sans transition-colors duration-300 w-full max-w-full overflow-x-clip`}>
       <SEO
         title={`${caseData.title} — ${doctorDisplayName}`}
         description={caseData.description?.substring(0, 150) || `Clinical case detail on ${doctorDisplayName}'s portfolio.`}
@@ -127,37 +187,68 @@ export default function PublicCaseDetailPage() {
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
             <div className="flex items-center gap-2 font-semibold">
               <EyeOff size={15} className="text-warning shrink-0" />
-              <span>Private Draft Preview — This case is not visible to patients until your portfolio is live.</span>
+              <span>
+                {t(
+                  'public.draftBannerCase',
+                  'Private Draft Preview — This case is not visible to patients until your portfolio is live.',
+                )}
+              </span>
             </div>
             <Link
               to="/portfolio/manage"
               className="px-3 py-1 rounded-lg bg-base-200 border border-neutral-light text-xs font-bold text-base-content hover:border-primary hover:text-primary transition-colors shrink-0"
             >
-              Back to Editor
+              {t('public.backToEditor', 'Back to Editor')}
             </Link>
           </div>
         </div>
       )}
 
-      {/* ── 1. Compact Case Header ── */}
-      <div className="bg-base-200 border-b border-neutral-light transition-colors duration-300">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 space-y-3">
+      {/* ── 1. Compact Case Header (Themed to Portfolio Showcase Style) ── */}
+      <div className={`${theme.heroBg} transition-colors duration-300`}>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3.5">
           {/* Top Navigation Bar */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to={`/portfolio/${slug}`}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-base-content/65 hover:text-primary transition-colors uppercase tracking-wider"
+              className={`inline-flex items-center gap-1.5 text-xs font-bold ${theme.textMuted} hover:opacity-100 transition-colors uppercase tracking-wider`}
             >
-              <ArrowLeft size={15} className="rtl:rotate-180 shrink-0" />
-              <span className="truncate">Back to Portfolio</span>
+              <ArrowLeft size={15} className={`${theme.accentText} rtl:rotate-180 shrink-0`} />
+              <span className={`truncate ${theme.textPrimary}`}>
+                {t('public.backToPortfolio', 'Back to Portfolio')}
+              </span>
             </Link>
-            <button
-              type="button"
-              onClick={handleShare}
-              className="btn btn-xs btn-outline border-neutral-light text-base-content rounded-full px-3.5 font-bold uppercase transition-all hover:bg-primary/5 shrink-0"
-            >
-              {copied ? <Check size={12} className="text-success" /> : <Share2 size={12} />} {copied ? 'Linked!' : 'Share'}
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPosterPreviewOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all shrink-0 cursor-pointer ${theme.secondaryBtn}`}
+              >
+                <Eye size={12} className={theme.accentText} />
+                <span>{t('public.previewPoster', 'Preview Poster')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPoster}
+                disabled={isExportingPoster}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all shrink-0 cursor-pointer disabled:opacity-60 ${theme.secondaryBtn}`}
+              >
+                {isExportingPoster ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : (
+                  <ImageIcon size={12} className={theme.accentText} />
+                )}
+                <span>{isExportingPoster ? t('editor.generatingPoster', 'Exporting...') : t('public.downloadPoster', 'Social Poster')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all shrink-0 cursor-pointer ${theme.primaryBtn}`}
+              >
+                {copied ? <Check size={12} /> : <Share2 size={12} />}
+                <span>{copied ? t('public.shareLinked', 'Linked!') : t('public.share', 'Share')}</span>
+              </button>
+            </div>
           </div>
 
           {/* Treatment Pills, Title & Compact Doctor Badge */}
@@ -167,40 +258,40 @@ export default function PublicCaseDetailPage() {
                 {treatmentTypes.map((type) => (
                   <span
                     key={type}
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20"
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider max-w-[180px] truncate ${theme.accentBadge}`}
                   >
                     {type}
                   </span>
                 ))}
                 {caseData.category && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-base-100 text-base-content/75 border border-neutral-light">
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider max-w-[180px] truncate ${theme.elevatedBg}`}>
                     {caseData.category}
                   </span>
                 )}
               </div>
-              <h1 className="text-xl sm:text-2xl font-bold text-base-content tracking-tight leading-snug break-words">
+              <h1 className={`text-xl sm:text-2xl font-bold ${theme.textPrimary} tracking-tight leading-snug break-words`}>
                 {caseData.title}
               </h1>
             </div>
 
             {/* Compact Doctor Badge */}
-            <div className="flex items-center gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-light/60">
+            <div className={`flex items-center gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 ${theme.hairlineBorder}`}>
               <div
                 onClick={() => setProfilePhotoOpen(true)}
-                className="w-9 h-9 rounded-full overflow-hidden border-2 border-base-100 shadow-sm shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                className={`w-9 h-9 rounded-full overflow-hidden ${theme.avatarRing} shadow-sm shrink-0 cursor-pointer hover:scale-105 transition-transform`}
               >
                 <SafeImage
                   src={dentist.profilePhoto?.url}
                   alt={doctorDisplayName}
                   className="w-full h-full object-cover"
-                  fallback={<User size={16} className="text-base-content/50" />}
-                  fallbackClassName="w-full h-full flex items-center justify-center bg-base-100"
+                  fallback={<User size={16} className={theme.textMuted} />}
+                  fallbackClassName={`w-full h-full flex items-center justify-center ${theme.elevatedBg}`}
                 />
               </div>
               <div className="min-w-0 leading-tight">
-                <p className="text-xs sm:text-sm font-bold text-base-content truncate">{doctorDisplayName}</p>
+                <p className={`text-xs sm:text-sm font-bold ${theme.textPrimary} truncate`}>{doctorDisplayName}</p>
                 {portfolioRes?.clinicName && (
-                  <p className="text-[10px] font-semibold text-base-content/60 truncate max-w-[180px]">
+                  <p className={`text-[10px] font-semibold ${theme.textMuted} truncate max-w-[180px]`}>
                     {portfolioRes.clinicName}
                   </p>
                 )}
@@ -210,50 +301,116 @@ export default function PublicCaseDetailPage() {
         </div>
       </div>
 
-      {/* ── 2. Main Editorial Body (Before/After Showcase + Compact Gallery + Clinical Summary) ── */}
+      {/* ── 2. Main Editorial Body ── */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-        {/* Interactive Before/After Comparison (fits in viewport right below header) */}
-        {allImages.length >= 2 && (
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-bold text-base-content/60 uppercase tracking-wider flex items-center gap-2.5">
-                <span className="w-6 h-px bg-primary/40" />
-                <span>Clinical Transformation</span>
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowComparison((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
-                  showComparison
-                    ? 'bg-primary text-primary-content border-primary'
-                    : 'bg-base-200 text-base-content border-neutral-light hover:border-primary'
-                }`}
-              >
-                <Columns2 size={13} />
-                {showComparison ? 'Hide Before / After' : 'Compare Before / After'}
-              </button>
-            </div>
+        {(() => {
+          const effectiveCardStyle =
+            caseData.cardStyle && caseData.cardStyle !== 'inherit'
+              ? caseData.cardStyle
+              : portfolioShowcaseStyle;
+          const isEditorialArtboard = effectiveCardStyle !== 'classic';
 
-            {showComparison && (
-              <BeforeAfterSlider
-                beforeImage={sliderBeforeImage}
-                afterImage={sliderAfterImage}
-                altPrefix={caseData.title}
-              />
-            )}
-          </section>
-        )}
+          if (!isEditorialArtboard && allImages.length < 2) return null;
+
+          return (
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={`text-xs font-bold ${theme.textMuted} uppercase tracking-wider flex items-center gap-2.5`}>
+                  <span className={`w-6 h-px ${theme.accentLine}`} />
+                  <span>
+                    {allImages.length >= 2
+                      ? t('public.clinicalTransformation', 'Clinical Transformation')
+                      : t('public.editorialPosterPreview', 'Editorial Poster Preview')}
+                  </span>
+                </h2>
+                {allImages.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowComparison((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                      showComparison ? theme.filterActive : theme.filterInactive
+                    }`}
+                  >
+                    <Columns2 size={13} />
+                    {showComparison
+                      ? t('public.hideBeforeAfter', 'Hide Before / After')
+                      : t('public.compareBeforeAfter', 'Compare Before / After')}
+                  </button>
+                )}
+              </div>
+
+              {isEditorialArtboard ? (
+                <div
+                  className={
+                    allImages.length >= 2 && showComparison
+                      ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'
+                      : 'max-w-xs mx-auto w-full'
+                  }
+                >
+                  <div
+                    className={
+                      allImages.length >= 2 && showComparison
+                        ? 'lg:col-span-5 max-w-xs mx-auto lg:max-w-none w-full space-y-2'
+                        : 'w-full space-y-2'
+                    }
+                  >
+                    <PublicCaseCard
+                      caseData={caseData}
+                      slug={slug}
+                      showcaseStyle={portfolioShowcaseStyle}
+                      dentistName={dentist?.name || ''}
+                      interactiveLink={false}
+                      onArtboardClick={() => setPosterPreviewOpen(true)}
+                    />
+                    <p className={`text-[11px] text-center font-medium ${theme.textMuted}`}>
+                      {t('public.clickPosterHint', 'Tap poster to inspect or download 4:5 PNG')}
+                    </p>
+                  </div>
+
+                  {allImages.length >= 2 && showComparison && (
+                    <div className="lg:col-span-7 w-full">
+                      <BeforeAfterSlider
+                        beforeImage={sliderBeforeImage}
+                        afterImage={sliderAfterImage}
+                        beforeLabel={sliderBeforeLabel}
+                        afterLabel={sliderAfterLabel}
+                        altPrefix={caseData.title}
+                        theme={theme}
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                showComparison && (
+                  <BeforeAfterSlider
+                    beforeImage={sliderBeforeImage}
+                    afterImage={sliderAfterImage}
+                    beforeLabel={sliderBeforeLabel}
+                    afterLabel={sliderAfterLabel}
+                    altPrefix={caseData.title}
+                    theme={theme}
+                  />
+                )
+              )}
+            </section>
+          );
+        })()}
 
         {/* Compact Clinical Gallery Grid */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-bold text-base-content/60 uppercase tracking-wider flex items-center gap-2.5">
-              <span className="w-6 h-px bg-primary/40" />
-              <span>Case Photos ({allImages.length})</span>
+            <h2 className={`text-xs font-bold ${theme.textMuted} uppercase tracking-wider flex items-center gap-2.5`}>
+              <span className={`w-6 h-px ${theme.accentLine}`} />
+              <span>
+                {t('public.casePhotosCount', {
+                  count: allImages.length,
+                  defaultValue: `Case Photos (${allImages.length})`,
+                })}
+              </span>
             </h2>
             {allImages.length > 0 && (
-              <span className="text-[11px] text-base-content/55 font-medium">
-                Click any photo to view fullscreen
+              <span className={`text-[11px] ${theme.textMuted} font-medium`}>
+                {t('public.clickFullscreenHint', 'Click any photo to view fullscreen')}
               </span>
             )}
           </div>
@@ -264,58 +421,79 @@ export default function PublicCaseDetailPage() {
                 const isBefore = hasExplicitBeforeAfter && caseData.beforeImage === img;
                 const isAfter = hasExplicitBeforeAfter && caseData.afterImage === img;
                 const isCover = caseData.coverImage === img;
-                const badgeLabel = isBefore ? 'Before' : isAfter ? 'After' : isCover ? 'Cover' : null;
+                const badgeLabel = isBefore
+                  ? t('public.beforeBadge', 'Before')
+                  : isAfter
+                    ? t('public.afterBadge', 'After')
+                    : isCover
+                      ? t('public.coverBadge', 'Cover')
+                      : null;
+                const photoCaption = getPhotoCaption(caseData, img, i);
 
                 return (
                   <motion.div
                     key={`${img}-${i}`}
                     whileHover={{ y: -2 }}
                     onClick={() => openLightbox(i)}
-                    className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-base-200 cursor-pointer border border-neutral-light hover:border-primary/50 shadow-sm transition-all"
+                    className={`group rounded-xl overflow-hidden ${theme.cardBg} ${theme.cardHover} cursor-pointer shadow-sm transition-all flex flex-col`}
                   >
-                    <SafeImage
-                      src={img}
-                      alt={`View ${i + 1}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                      fallback={<Briefcase size={24} className="text-base-content/15" />}
-                      fallbackClassName="w-full h-full flex items-center justify-center bg-base-200"
-                    />
-                    <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/5 transition-colors" />
-                    {badgeLabel && (
-                      <span
-                        className={`pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow-sm ${
-                          isBefore
-                            ? 'bg-black/70 text-white border border-white/15 backdrop-blur-sm'
-                            : isAfter
-                              ? 'bg-primary text-primary-content'
-                              : 'bg-base-200/90 text-base-content border border-neutral-light backdrop-blur-sm'
-                        }`}
-                      >
-                        {badgeLabel}
-                      </span>
-                    )}
-                    <div className="absolute bottom-2 right-2 bg-base-200/90 backdrop-blur-md rounded-lg p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow border border-neutral-light">
-                      <ZoomIn size={14} className="text-primary" />
+                    <div className="relative aspect-[4/3] overflow-hidden w-full">
+                      <SafeImage
+                        src={img}
+                        alt={photoCaption || `${caseData.title} — ${i + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        fallback={<Briefcase size={24} className={`${theme.textMuted} opacity-30`} />}
+                        fallbackClassName={`w-full h-full flex items-center justify-center ${theme.mediaBg}`}
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                      {badgeLabel && (
+                        <span
+                          className={`pointer-events-none absolute top-2 start-2 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow-sm ${
+                            isBefore
+                              ? 'bg-black/75 text-white border border-white/15 backdrop-blur-sm'
+                              : isAfter
+                                ? theme.accentSolidBadge
+                                : `${theme.elevatedBg} backdrop-blur-sm`
+                          }`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      )}
+                      <div className={`absolute bottom-2 end-2 ${theme.elevatedBg} backdrop-blur-md rounded-lg p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow`}>
+                        <ZoomIn size={14} className={theme.accentText} />
+                      </div>
                     </div>
+                    {photoCaption && (
+                      <div className={`px-2.5 py-1.5 border-t ${theme.hairlineBorder}`}>
+                        <p
+                          className={`text-[11px] font-semibold ${theme.textPrimary} truncate`}
+                          title={photoCaption}
+                        >
+                          {photoCaption}
+                        </p>
+                      </div>
+                    )}
                   </motion.div>
                 );
               })}
             </div>
           ) : (
-            <div className="py-12 text-center bg-base-200 rounded-2xl border border-neutral-light">
-              <p className="font-bold text-base-content/60 text-xs uppercase">No images found for this case</p>
+            <div className={`py-12 text-center ${theme.cardBg} rounded-2xl`}>
+              <p className={`font-bold ${theme.textMuted} text-xs uppercase`}>
+                {t('public.noCaseImages', 'No images found for this case')}
+              </p>
             </div>
           )}
         </section>
 
         {/* Clean Clinical Summary Card */}
         {caseData.description && (
-          <section className="bg-base-200 w-full border border-neutral-light p-4 sm:p-5 rounded-2xl relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
-            <h2 className="text-[11px] font-bold text-base-content/60 uppercase tracking-wider mb-2">
-              Clinical Notes
+          <section className={`${theme.cardBg} w-full p-4 sm:p-5 rounded-2xl relative overflow-hidden`}>
+            <div className={`absolute top-0 start-0 w-1 h-full ${theme.accentBg}`} />
+            <h2 className={`text-[11px] font-bold ${theme.textMuted} uppercase tracking-wider mb-2`}>
+              {t('public.clinicalNotes', 'Clinical Notes')}
             </h2>
-            <p className="text-sm sm:text-base text-base-content/90 leading-relaxed whitespace-pre-wrap break-words">
+            <p className={`text-sm sm:text-base ${theme.textSecondary} leading-relaxed whitespace-pre-wrap break-words`}>
               {caseData.description}
             </p>
           </section>
@@ -324,21 +502,25 @@ export default function PublicCaseDetailPage() {
 
       {/* ── 3. More from Doctor Showcase ── */}
       {otherCases.length > 0 && (
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-6 pt-8 border-t border-neutral-light">
+        <div className={`max-w-5xl mx-auto px-4 sm:px-6 mt-6 pt-8 border-t ${theme.hairlineBorder}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-3">
-            <div className="space-y-0.5 text-center sm:text-left">
-              <h2 className="text-lg sm:text-xl font-bold text-base-content tracking-tight">
-                More from {doctorDisplayName}
+            <div className="space-y-0.5 text-center sm:text-start">
+              <h2 className={`text-lg sm:text-xl font-bold ${theme.textPrimary} tracking-tight`}>
+                {t('public.moreFromDoctor', {
+                  name: doctorDisplayName,
+                  defaultValue: `More from ${doctorDisplayName}`,
+                })}
               </h2>
-              <p className="text-[11px] font-semibold text-base-content/60">
-                Explore other documented results
+              <p className={`text-[11px] font-semibold ${theme.textMuted}`}>
+                {t('public.exploreMoreResults', 'Explore other documented results')}
               </p>
             </div>
             <Link
               to={`/portfolio/${slug}`}
-              className="text-xs font-bold text-primary uppercase tracking-wider hover:opacity-75 transition-opacity inline-flex items-center justify-center gap-1.5"
+              className={`text-xs font-bold ${theme.accentText} uppercase tracking-wider hover:opacity-75 transition-opacity inline-flex items-center justify-center gap-1.5`}
             >
-              View Full Portfolio <ChevronRight size={14} className="rtl:rotate-180" />
+              {t('public.viewFullPortfolio', 'View Full Portfolio')}{' '}
+              <ChevronRight size={14} className="rtl:rotate-180" />
             </Link>
           </div>
 
@@ -353,26 +535,26 @@ export default function PublicCaseDetailPage() {
               >
                 <Link
                   to={`/portfolio/${slug}/case/${c._id}`}
-                  className="group block bg-base-200 rounded-2xl overflow-hidden border border-neutral-light hover:border-primary/40 shadow-sm hover:shadow-lg transition-all duration-300"
+                  className={`group block ${theme.cardBg} ${theme.cardHover} rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300`}
                 >
-                  <div className="aspect-[4/3] relative overflow-hidden bg-base-100">
+                  <div className={`aspect-[4/3] relative overflow-hidden ${theme.mediaBg}`}>
                     <SafeImage
                       src={c.coverImage || c.selectedImages?.[0]}
                       alt={c.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                      fallback={<Briefcase size={28} className="text-base-content/15" />}
-                      fallbackClassName="w-full h-full flex items-center justify-center bg-base-100"
+                      fallback={<Briefcase size={28} className={`${theme.textMuted} opacity-30`} />}
+                      fallbackClassName={`w-full h-full flex items-center justify-center ${theme.mediaBg}`}
                     />
                     {c.category && (
-                      <div className="absolute top-2.5 left-2.5">
-                        <span className="px-2.5 py-0.5 bg-base-200/90 backdrop-blur-sm text-primary text-[9px] font-bold uppercase rounded-md shadow-sm border border-neutral-light">
+                      <div className="absolute top-2.5 start-2.5 max-w-[80%]">
+                        <span className={`inline-block px-2.5 py-0.5 ${theme.accentBadge} backdrop-blur-sm text-[9px] font-bold uppercase rounded-md shadow-sm truncate max-w-full`}>
                           {c.category}
                         </span>
                       </div>
                     )}
                   </div>
                   <div className="p-3.5 sm:p-4">
-                    <h3 className="font-bold text-sm sm:text-base text-base-content group-hover:text-primary transition-colors line-clamp-1">
+                    <h3 className={`font-bold text-sm sm:text-base ${theme.textPrimary} ${theme.cardLinkHover} transition-colors line-clamp-1 break-words`}>
                       {c.title}
                     </h3>
                   </div>
@@ -395,24 +577,34 @@ export default function PublicCaseDetailPage() {
           >
             <button
               type="button"
-              aria-label="Close fullscreen gallery"
+              aria-label={t('public.closeFullscreenGallery', 'Close fullscreen gallery')}
               onClick={() => setLightboxOpen(false)}
               className="absolute top-4 end-4 sm:top-6 sm:end-6 p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-all z-20 cursor-pointer"
             >
               <X size={24} />
             </button>
-            <motion.img
-              key={lightboxIndex}
-              src={allImages[lightboxIndex]}
-              className="max-w-[94vw] max-h-[80dvh] sm:max-h-[85vh] object-contain rounded-2xl shadow-2xl"
-              initial={{ scale: 0.9 }} animate={{ scale: 1 }}
+            <div
+              className="flex flex-col items-center gap-3 max-w-[94vw]"
               onClick={(e) => e.stopPropagation()}
-            />
+            >
+              <motion.img
+                key={lightboxIndex}
+                src={allImages[lightboxIndex]}
+                alt={activeLightboxCaption || caseData.title}
+                className="max-w-[94vw] max-h-[72dvh] sm:max-h-[78vh] object-contain rounded-2xl shadow-2xl"
+                initial={{ scale: 0.9 }} animate={{ scale: 1 }}
+              />
+              {activeLightboxCaption && (
+                <div className="px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-xs sm:text-sm font-semibold text-center max-w-[88vw] break-words">
+                  {activeLightboxCaption}
+                </div>
+              )}
+            </div>
             {allImages.length > 1 && (
               <div className="absolute bottom-6 sm:bottom-10 flex items-center gap-4 z-20">
                 <button
                   type="button"
-                  aria-label="Previous image"
+                  aria-label={t('public.previousImage', 'Previous image')}
                   onClick={(e) => { e.stopPropagation(); setLightboxIndex(p => (p - 1 + allImages.length) % allImages.length); }}
                   className="btn btn-circle bg-white/15 border-none text-white hover:bg-white/25"
                 >
@@ -423,7 +615,7 @@ export default function PublicCaseDetailPage() {
                 </span>
                 <button
                   type="button"
-                  aria-label="Next image"
+                  aria-label={t('public.nextImage', 'Next image')}
                   onClick={(e) => { e.stopPropagation(); setLightboxIndex(p => (p + 1) % allImages.length); }}
                   className="btn btn-circle bg-white/15 border-none text-white hover:bg-white/25"
                 >
@@ -447,7 +639,7 @@ export default function PublicCaseDetailPage() {
           >
             <button
               type="button"
-              aria-label="Close profile photo"
+              aria-label={t('public.closeProfilePhoto', 'Close profile photo')}
               onClick={() => setProfilePhotoOpen(false)}
               className="absolute top-4 end-4 sm:top-6 sm:end-6 p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-all z-20 cursor-pointer"
             >
@@ -465,6 +657,20 @@ export default function PublicCaseDetailPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ── Live Social Poster Preview Modal ── */}
+      <CasePosterPreviewModal
+        isOpen={posterPreviewOpen}
+        onClose={() => setPosterPreviewOpen(false)}
+        caseData={caseData}
+        initialStyle={
+          caseData?.cardStyle && caseData.cardStyle !== 'inherit'
+            ? caseData.cardStyle
+            : portfolioShowcaseStyle
+        }
+        dentistName={doctorDisplayName}
+        clinicName={portfolioRes?.clinicName || ''}
+      />
     </div>
   );
 }

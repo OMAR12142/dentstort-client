@@ -29,8 +29,10 @@
   },
   "stats": {
     "grossEarnings": "Gross Earnings",
+    "grossEarningsYear": "Gross Earnings {{year}}",
     "totalEarnings": "Total Earnings",
     "totalSessions": "Total Sessions",
+    "totalSessionsYear": "Total Sessions {{year}}",
     "totalExpenses": "Total Expenses",
     "netProfit": "Net Profit"
   },
@@ -49,7 +51,10 @@
     "rangeMetrics": "Range Metrics",
     "clinic": "Clinic",
     "earnings": "Earnings",
-    "cases": "Cases"
+    "cases": "Cases",
+    "commShort": "comm",
+    "fixedShort": "fixed",
+    "expShort": "exp"
   },
   "filters": {
     "clinic": "Clinic",
@@ -63,7 +68,9 @@
   },
   "actions": {
     "exportReport": "Export Report",
-    "selectFormat": "Select Format"
+    "selectFormat": "Select Format",
+    "pdfDocument": "PDF Document",
+    "csvSpreadsheet": "CSV Spreadsheet"
   },
   "emptyState": {
     "noActivity": "No activity detected in this period",
@@ -130,6 +137,8 @@
   "rangeIndexed": "Range Indexed",
   "expertiseSpotlight": "Expertise Spotlight",
   "representingVolume": "Representing <1>{{pct}}%</1> of clinical volume in this range.",
+  "representingPrefix": "Representing",
+  "representingSuffix": "of clinical volume in this range.",
   "analyzeDomainBenchmarks": "Analyze Domain Benchmarks",
   "areasOfFocus": "Areas of Focus",
   "weight": "Weight",

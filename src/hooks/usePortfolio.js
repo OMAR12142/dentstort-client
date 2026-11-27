@@ -142,6 +142,24 @@ export function useUpdateVisibility() {
 }
 
 /**
+ * Update the default editorial showcase style for the portfolio.
+ */
+export function useUpdateShowcaseStyle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (showcaseStyle) => {
+      const { data } = await api.patch('/api/portfolio/me/style', { showcaseStyle });
+      return data;
+    },
+    onMutate: () => ({ dentistId: getDentistId(useAuthStore.getState().user) }),
+    onSuccess: (_data, _vars, context) => {
+      invalidateOwnPortfolio(qc, context?.dentistId);
+      qc.invalidateQueries({ queryKey: ['publicPortfolio'] });
+    },
+  });
+}
+
+/**
  * Upload a custom profile cover photo for the dentist's portfolio.
  */
 export function useUploadPortfolioCover() {

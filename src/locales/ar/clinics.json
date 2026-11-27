@@ -1,11 +1,18 @@
 {
   "title": "العيادات",
+  "subtitle": "إدارة العيادات التي تعمل بها",
   "addClinic": "إضافة عيادة",
   "editClinic": "تعديل العيادة",
-  "todaysShifts": "شفتات اليوم",
-  "noClinicShiftsToday": "✨ لا توجد شفتات عيادة اليوم. استمتع براحتك المستحقة!",
+  "todaysShifts": "مناوبات اليوم",
+  "noClinicShiftsToday": "✨ لا توجد مناوبات عيادة اليوم. استمتع براحتك المستحقة!",
   "noClinics": "لا توجد عيادات",
   "noClinicsDesc": "أضف أول عيادة للبدء",
+  "emptyClinicsText": "لا توجد عيادات بعد. أضف أول عيادة للبدء.",
+  "deleteConfirm": "هل أنت متأكد من حذف {{name}}؟",
+  "removeSalaryConfirm": "هل أنت متأكد من إزالة هذا الراتب الثابت؟",
+  "salaryDayBadge": "اليوم {{day}}",
+  "optional": "(اختياري)",
+  "to": "إلى",
   "fields": {
     "clinicName": "اسم العيادة",
     "namePlaceholder": "عيادة الابتسامة المشرقة",
@@ -20,8 +27,13 @@
     "workingDays": "أيام العمل"
   },
   "actions": {
-    "addDayShift": "إضافة يوم/شفت",
-    "addFixedSalary": "إضافة راتب ثابت"
+    "addDayShift": "إضافة يوم/مناوبة",
+    "addFixedSalary": "إضافة راتب ثابت",
+    "editClinic": "تعديل العيادة",
+    "deleteClinic": "حذف العيادة",
+    "removeShift": "حذف المناوبة",
+    "saveChanges": "حفظ التغييرات",
+    "saveClinic": "حفظ العيادة"
   },
   "messages": {
     "noWorkingDays": "لم يتم إضافة أيام عمل بعد. انقر على \"إضافة يوم/شفت\" لتحديد ساعات عمل العيادة."

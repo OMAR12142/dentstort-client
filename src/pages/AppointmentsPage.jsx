@@ -1,11 +1,13 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
-import { CalendarDays, Plus, Building2 } from 'lucide-react';
+import arLocale from '@fullcalendar/core/locales/ar';
+import { CalendarDays, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   useAppointments,
@@ -46,6 +48,8 @@ const CalendarSkeleton = () => (
 );
 
 export default function AppointmentsPage() {
+  const { t, i18n } = useTranslation(['appointments', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
   const navigate = useNavigate();
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [clinicFilter, setClinicFilter] = useState('');
@@ -105,9 +109,10 @@ export default function AppointmentsPage() {
           const dateStr = apt.date.substring(0, 10);
           const isPast = dateStr < localTodayStr || (dateStr === localTodayStr && apt.status === 'completed');
           
+          const typeLabel = apt.type ? t(`types.${apt.type}`, apt.type) : t('apptShort');
           return {
             id: apt._id,
-            title: `${apt.patient_id?.name || 'Unknown Patient'} (${apt.type || 'Appt'})`,
+            title: `${apt.patient_id?.name || t('unknownPatient')} (${typeLabel})`,
             start: `${dateStr}T${apt.startTime}:00`,
             end: `${dateStr}T${apt.endTime}:00`,
             backgroundColor: isPast ? DOT_COLORS.past : DOT_COLORS.future,
@@ -116,7 +121,7 @@ export default function AppointmentsPage() {
           };
         });
     }
-  }, [appointments, currentView]);
+  }, [appointments, currentView, t]);
 
   // ── Day cell content — show appointment count dots ──
   const dayCellContent = useCallback((arg) => {
@@ -218,11 +223,11 @@ export default function AppointmentsPage() {
   const handleSubmit = (data) => {
     createMutation.mutate(data, {
       onSuccess: () => {
-        toast.success('Appointment booked');
+        toast.success(t('toast.created'));
         setModalOpen(false);
       },
       onError: (err) => {
-        toast.error(err?.response?.data?.message || 'Failed to book');
+        toast.error(err?.response?.data?.message || t('toast.bookError'));
       },
     });
   };
@@ -234,10 +239,10 @@ export default function AppointmentsPage() {
 
     createPatientMutation.mutate(payload, {
       onSuccess: (created) => {
-        toast.success(`Patient "${created.name}" created`);
+        toast.success(t('toast.patientCreated', { name: created.name }));
         callback(created);
       },
-      onError: (err) => toast.error(err?.response?.data?.message || 'Failed to create patient'),
+      onError: (err) => toast.error(err?.response?.data?.message || t('toast.createPatientError')),
     });
   };
 
@@ -252,8 +257,8 @@ export default function AppointmentsPage() {
     <div className="space-y-5 sm:space-y-6 pb-8">
       {/* Header */}
       <PageHeader
-        title="Appointments"
-        subtitle="Tap any day to see details · Your scheduling overview"
+        title={t('title')}
+        subtitle={t('subtitle')}
         icon={CalendarDays}
         actionComponent={
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -263,7 +268,7 @@ export default function AppointmentsPage() {
                 onChange={(e) => setClinicFilter(e.target.value)}
                 className="select select-bordered bg-base-100 select-sm text-sm min-w-[140px] shadow-sm rounded-xl"
               >
-                <option value="">All Clinics</option>
+                <option value="">{t('allClinics')}</option>
                 {clinics.map((c) => (
                   <option key={c._id} value={c._id}>{c.name}</option>
                 ))}
@@ -271,7 +276,7 @@ export default function AppointmentsPage() {
             )}
 
             <button onClick={openNewModal} className="btn bg-primary hover:bg-primary/90 text-white font-bold border-0 shadow-sm rounded-xl px-5 h-10 min-h-0">
-              <Plus size={16} /> New Appointment
+              <Plus size={16} /> {t('actions.newAppointment')}
             </button>
           </div>
         }
@@ -281,11 +286,11 @@ export default function AppointmentsPage() {
       <div className="flex flex-wrap gap-4">
         <div className="flex items-center gap-1.5">
           <div className="w-3 h-3 rounded-full" style={{ backgroundColor: DOT_COLORS.past }} />
-          <span className="text-xs font-medium text-base-content/60">Past Appointments</span>
+          <span className="text-xs font-medium text-base-content/60">{t('legend.past')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <div className="w-3 h-3 rounded-full" style={{ backgroundColor: DOT_COLORS.future }} />
-          <span className="text-xs font-medium text-base-content/60">Upcoming Appointments</span>
+          <span className="text-xs font-medium text-base-content/60">{t('legend.upcoming')}</span>
         </div>
       </div>
 
@@ -303,6 +308,8 @@ export default function AppointmentsPage() {
               <FullCalendar
                 plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
                 initialView="dayGridMonth"
+                locale={isRtl ? arLocale : 'en'}
+                direction={isRtl ? 'rtl' : 'ltr'}
                 headerToolbar={{
                   left: 'prev,next today',
                   center: 'title',

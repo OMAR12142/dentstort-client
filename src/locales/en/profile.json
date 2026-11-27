@@ -7,6 +7,7 @@
   "email": "Email Address",
   "phone": "Phone Number",
   "phonePlaceholder": "Enter your phone number",
+  "phoneExamplePlaceholder": "e.g. +2010...",
   "updateProfile": "Update Profile",
   "emailSupportMessage": "Contact support to change your email.",
   "saveChanges": "Save Changes",
@@ -18,15 +19,22 @@
   "photo": {
     "title": "Profile Photo",
     "upload": "Upload Photo",
+    "change": "Change Photo",
+    "viewFull": "View full photo",
     "remove": "Remove Photo",
     "uploading": "Uploading...",
     "maxSize": "Max size: 5MB",
     "formats": "JPG, PNG, or WebP",
+    "onlyFormatsError": "Only JPG, PNG, or WebP images are allowed",
+    "maxSize2MbError": "Image must be under 2 MB",
+    "uploadFailed": "Upload failed",
+    "removeFailed": "Remove failed",
     "deleteConfirmTitle": "Delete Profile Photo?",
     "deleteConfirmMsg": "Are you sure you want to remove your profile photo? This action cannot be undone."
   },
   "security": {
     "title": "Security",
+    "sectionTitle": "Security & Password",
     "subtitle": "Update your password to keep your account secure",
     "changePassword": "Change Password",
     "currentPassword": "Current Password",
@@ -37,6 +45,9 @@
     "confirmPasswordPlaceholder": "Re-enter new password",
     "submit": "Update Password",
     "submitting": "Updating...",
+    "updated": "Updated!",
+    "mismatchError": "New passwords do not match",
+    "minLengthError": "Password must be at least 6 characters",
     "googleAccount": "You signed in with Google. Password management is handled by Google."
   },
   "insurance": {
@@ -51,7 +62,11 @@
     "title": "Complete Your Profile",
     "message": "Add your phone number to complete your profile and make it easier for patients to reach you.",
     "addPhone": "Add Phone Number",
-    "skip": "Skip for now"
+    "skip": "Skip for now",
+    "phoneRequired": "Phone number is required",
+    "validPhone": "Please enter a valid phone number",
+    "updateFailed": "Failed to update profile",
+    "savePhone": "Save Phone Number"
   },
   "toast": {
     "profileUpdated": "Profile updated successfully",

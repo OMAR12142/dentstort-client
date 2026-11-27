@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion } from 'framer-motion';
 import { User, Mail, Lock, Phone, Eye, EyeOff, AlertCircle, Sun, Moon, Sparkles, ArrowLeft, Shield } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useRegister, useGoogleLogin } from '../hooks/useAuth';
 import { useThemeStore } from '../store/themeStore';
 import { useLanguageStore } from '../store/languageStore';
@@ -42,6 +43,7 @@ function getPasswordStrength(pwd, isArabic) {
 }
 
 export default function RegisterPage() {
+  const { t } = useTranslation(['auth', 'common']);
   const [searchParams] = useSearchParams();
   const { mutate, isPending, error } = useRegister();
   const { mutate: googleRegisterMutate, isPending: googlePending } = useGoogleLogin();
@@ -135,8 +137,8 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Toggle theme"
-              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={t('common:toggleTheme')}
+              title={isDark ? t('common:theme.switchToLight') : t('common:theme.switchToDark')}
               className="h-9 w-9 p-0 flex items-center justify-center rounded-xl bg-base-100 border border-neutral-light text-base-content/70 hover:text-primary hover:border-primary/40 transition-all cursor-pointer shrink-0 shadow-2xs"
             >
               {isDark ? (
@@ -287,7 +289,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={() => setShowPw(!showPw)}
                   className="absolute inset-y-0 end-3 flex items-center text-base-content/40 hover:text-base-content transition-colors cursor-pointer p-1"
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  aria-label={showPw ? t('auth:hidePassword') : t('auth:showPassword')}
                 >
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -372,7 +374,7 @@ export default function RegisterPage() {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-neutral-light/70" />
             </div>
-            <div className="relative flex justify-center text-[10px] uppercase tracking-widest font-bold">
+            <div className={`relative flex justify-center text-[10px] font-bold ${isArabic ? '' : 'uppercase tracking-widest'}`}>
               <span className="bg-base-100 px-3 text-base-content/50">
                 {isArabic ? 'أو المتابعة باستخدام' : 'Or continue with'}
               </span>

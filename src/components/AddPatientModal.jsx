@@ -1,28 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { User, Phone, Calendar, AlertCircle, MapPin, Pill, Briefcase, Info, Building2 } from 'lucide-react';
+import { User, Phone, Calendar, AlertCircle, MapPin, Briefcase, Info, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import Modal from './Modal';
 import { useCreatePatient } from '../hooks/usePatients';
 import { useClinics } from '../hooks/useClinics';
 
-const schema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  clinic_id: z.string().min(1, 'Clinic is required'),
-  dateOfBirth: z.string().optional(),
-  phone: z.string().optional(),
-  phone2: z.string().optional(),
-  address: z.string().optional(),
-  job: z.string().optional(),
-  medical_history: z.string().optional(),
-  status: z.enum(['Active', 'On-Hold', 'Completed', 'Dropped']).optional().default('Active'),
-});
-
 export default function AddPatientModal({ open, onClose }) {
+  const { t } = useTranslation(['patients', 'common']);
   const { mutate, isPending } = useCreatePatient();
   const { data: clinicsData, isLoading: clinicsLoading } = useClinics();
   const [errors, setErrors] = useState({});
+
+  const schema = useMemo(() => z.object({
+    name: z.string().min(1, t('validation.nameRequired')),
+    clinic_id: z.string().min(1, t('validation.selectClinic')),
+    dateOfBirth: z.string().optional(),
+    phone: z.string().optional(),
+    phone2: z.string().optional(),
+    address: z.string().optional(),
+    job: z.string().optional(),
+    medical_history: z.string().optional(),
+    status: z.enum(['Active', 'On-Hold', 'Completed', 'Dropped']).optional().default('Active'),
+  }), [t]);
 
   const clinics = Array.isArray(clinicsData) ? clinicsData : (clinicsData?.clinics || []);
 
@@ -61,16 +63,16 @@ export default function AddPatientModal({ open, onClose }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add New Patient" size="md">
+    <Modal open={open} onClose={onClose} title={t('actions.addNewPatient')} size="md">
       {clinics.length === 0 && !clinicsLoading ? (
         <div className="bg-amber-50/50 border border-amber-100 rounded-2xl p-8 text-center space-y-5 my-2">
           <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto text-amber-600 shadow-inner">
             <Building2 size={32} />
           </div>
           <div className="space-y-2">
-            <h3 className="font-bold text-amber-900 text-lg">you must add clinic that you work in first to add patients </h3>
+            <h3 className="font-bold text-amber-900 text-lg">{t('messages.clinicRequiredFirst')}</h3>
             <p className="text-amber-900 text-sm leading-relaxed max-w-[280px] mx-auto">
-              You must add at least one clinic before you can add patients to assign your patients to it .
+              {t('messages.clinicRequiredDesc')}
             </p>
           </div>
           <Link
@@ -78,7 +80,7 @@ export default function AddPatientModal({ open, onClose }) {
             onClick={onClose}
             className="btn btn-warning w-full rounded-xl shadow-sm border-0 font-bold"
           >
-            Go to Clinics Page
+            {t('actions.goToClinics')}
           </Link>
         </div>
       ) : (
@@ -90,14 +92,14 @@ export default function AddPatientModal({ open, onClose }) {
           >
             <label className="label text-sm md:text-base font-semibold text-base-content/80 flex items-center gap-2">
               <User size={16} className="text-sky-500" />
-              Full Name <span className="text-error">*</span>
+              {t('fields.fullName')} <span className="text-error">*</span>
             </label>
             <input
               name="name"
               onChange={() => errors.name && setErrors((p) => ({ ...p, name: undefined }))}
               className={`input input-bordered w-full rounded-lg focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-all ${errors.name ? 'border-error focus:border-error focus:ring-error' : ''
                 }`}
-              placeholder="Omar Mahmoud"
+              placeholder={t('placeholders.patientName')}
             />
             {errors.name && (
               <div className="flex items-center gap-1.5 text-xs text-error mt-1.5">
@@ -115,7 +117,7 @@ export default function AddPatientModal({ open, onClose }) {
           >
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
               <Building2 size={16} className="text-indigo-500" />
-              Assign to Clinic <span className="text-error">*</span>
+              {t('actions.assignToClinic')} <span className="text-error">*</span>
             </label>
             <select
               name="clinic_id"
@@ -123,7 +125,7 @@ export default function AddPatientModal({ open, onClose }) {
               className={`select select-bordered w-full rounded-lg focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 transition-all ${errors.clinic_id ? 'border-error focus:border-error focus:ring-error' : ''
                 }`}
             >
-              <option value="">Select a Clinic</option>
+              <option value="">{t('form.selectClinic')}</option>
               {clinics.map((c) => (
                 <option key={c._id} value={c._id}>{c.name}</option>
               ))}
@@ -147,7 +149,7 @@ export default function AddPatientModal({ open, onClose }) {
             <div>
               <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
                 <Calendar size={14} className="text-amber-500" />
-                Date of Birth
+                {t('fields.dateOfBirth')}
               </label>
               <input
                 name="dateOfBirth"
@@ -161,12 +163,12 @@ export default function AddPatientModal({ open, onClose }) {
             <div>
               <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
                 <Phone size={14} className="text-teal-500" />
-                Phone
+                {t('fields.phone')}
               </label>
               <input
                 name="phone"
                 className="input input-bordered w-full rounded-lg focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all"
-                placeholder="+20 1xx xxx xxxx"
+                placeholder={t('placeholders.phone')}
               />
             </div>
           </motion.div>
@@ -179,12 +181,12 @@ export default function AddPatientModal({ open, onClose }) {
           >
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
               <Phone size={14} className="text-emerald-500" />
-              Alternative Phone <span className="text-xs text-base-content/50 pr-1 truncate font-normal">(Optional)</span>
+              {t('fields.alternativePhone')} <span className="text-xs text-base-content/50 pe-1 truncate font-normal">{t('fields.optional')}</span>
             </label>
             <input
               name="phone2"
               className="input input-bordered w-full rounded-lg focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 transition-all"
-              placeholder="+20 1xx xxx xxxx"
+              placeholder={t('placeholders.phone')}
             />
           </motion.div>
 
@@ -196,16 +198,16 @@ export default function AddPatientModal({ open, onClose }) {
           >
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
               <AlertCircle size={14} className="text-orange-500" />
-              Medical History & Drugs
+              {t('fields.medicalHistory')}
             </label>
             <textarea
               name="medical_history"
               className="textarea textarea-bordered w-full rounded-lg focus:border-orange-400 focus:ring-1 focus:ring-orange-400 transition-all resize-none"
-              placeholder="e.g., Diabetic, Penicillin Allergy, Aspirin, Metformin"
+              placeholder={t('placeholders.medicalHistory')}
               rows="2"
             />
             <p className="text-xs text-base-content/50 mt-1.5 flex items-center">
-              <Info size={12} className="mr-1 shrink-0" /> Tip: Separate multiple conditions or drugs with commas
+              <Info size={12} className="me-1 shrink-0" /> {t('messages.medicalHistoryTip')}
             </p>
           </motion.div>
 
@@ -221,12 +223,12 @@ export default function AddPatientModal({ open, onClose }) {
             <div>
               <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
                 <MapPin size={14} className="text-indigo-500" />
-                Address
+                {t('fields.address')}
               </label>
               <input
                 name="address"
                 className="input input-bordered w-full rounded-lg focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400 transition-all"
-                placeholder="e.g., Cairo, Egypt"
+                placeholder={t('placeholders.address')}
               />
             </div>
 
@@ -234,12 +236,12 @@ export default function AddPatientModal({ open, onClose }) {
             <div>
               <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
                 <Briefcase size={14} className="text-cyan-500" />
-                Job
+                {t('fields.job')}
               </label>
               <input
                 name="job"
                 className="input input-bordered w-full rounded-lg focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all"
-                placeholder="e.g., Engineer"
+                placeholder={t('placeholders.job')}
               />
             </div>
           </motion.div>
@@ -252,17 +254,17 @@ export default function AddPatientModal({ open, onClose }) {
           >
             <label className="label text-sm font-semibold text-base-content/80 flex items-center gap-2">
               <User size={14} className="text-secondary" />
-              Patient Status
+              {t('fields.patientStatus')}
             </label>
             <select
               name="status"
               className="select select-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all"
               defaultValue="Active"
             >
-              <option value="Active">Active</option>
-              <option value="On-Hold">On-Hold</option>
-              <option value="Completed">Completed</option>
-              <option value="Dropped">Dropped</option>
+              <option value="Active">{t('status.active')}</option>
+              <option value="On-Hold">{t('status.onHold')}</option>
+              <option value="Completed">{t('status.completed')}</option>
+              <option value="Dropped">{t('status.dropped')}</option>
             </select>
           </motion.div>
 
@@ -278,7 +280,7 @@ export default function AddPatientModal({ open, onClose }) {
               onClick={onClose}
               className="btn btn-ghost rounded-lg flex-1"
             >
-              Cancel
+              {t('common:actions.cancel')}
             </button>
             <button
               type="submit"
@@ -288,10 +290,10 @@ export default function AddPatientModal({ open, onClose }) {
               {isPending ? (
                 <>
                   <span className="loading loading-spinner loading-sm" />
-                  Adding...
+                  {t('actions.adding')}
                 </>
               ) : (
-                '+ Add Patient'
+                `+ ${t('actions.addPatient')}`
               )}
             </button>
           </motion.div>

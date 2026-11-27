@@ -7,8 +7,8 @@ import toast from 'react-hot-toast';
 import {
   Globe, GlobeLock, Eye, EyeOff, Share2, Copy, Plus, Pencil, Trash2, X, Upload, ArrowLeftRight, Images,
   Briefcase, Mail, Phone, MapPin, Clock, CheckCircle2, User, ExternalLink, Link2,
-  AlertCircle, Loader2, Image as ImageIcon, Check, ChevronLeft, ChevronRight, FileText, Search,
-  Star, ArrowUpToLine, ArrowUpDown
+  AlertCircle, Loader2, Image as ImageIcon, Check, ChevronLeft, ChevronRight, FileText, FileDown, Search,
+  Star, ArrowUpToLine, ArrowUpDown, Sparkles
 } from 'lucide-react';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
@@ -18,6 +18,9 @@ import PortfolioEditorSkeleton, { MediaLibrarySkeleton } from '../../components/
 import BrandedPortfolioCover from '../../components/portfolio/public/BrandedPortfolioCover';
 import { PORTFOLIO_COVER_THEMES, getCoverThemePreset } from '../../utils/portfolioCoverThemes';
 import { formatDoctorDisplayName } from '../../utils/portfolioFormatters';
+import { exportCasePoster } from '../../utils/exportCasePoster';
+import { exportPortfolioPdf } from '../../utils/exportPortfolioPdf';
+import CasePosterPreviewModal from '../../components/portfolio/CasePosterPreviewModal';
 import { useAuthStore } from '../../store/authStore';
 import api from '../../api/axios';
 import {
@@ -25,6 +28,7 @@ import {
   useCreatePortfolio,
   useUpdatePortfolio,
   useUpdateVisibility,
+  useUpdateShowcaseStyle,
   useUploadPortfolioCover,
   useUploadPortfolioCv,
   useDeletePortfolioCv,
@@ -60,12 +64,13 @@ function handleDeviceCaseUpload({
   setSelectedImages,
   setCoverImage,
   setError,
+  t,
 }) {
   if (!files.length) return;
 
   const remainingSlots = MAX_CASE_IMAGES - selectedImages.length;
   if (remainingSlots <= 0) {
-    setError(`Maximum of ${MAX_CASE_IMAGES} images allowed per case.`);
+    setError(t('editor.maxImagesError', { max: MAX_CASE_IMAGES, defaultValue: `Maximum of ${MAX_CASE_IMAGES} images allowed per case.` }));
     return;
   }
 
@@ -74,24 +79,30 @@ function handleDeviceCaseUpload({
 
   for (const file of files) {
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      reasons.push('Only JPG, PNG, and WebP images are allowed.');
+      reasons.push(t('editor.allowedImageTypesError', 'Only JPG, PNG, and WebP images are allowed.'));
       continue;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      reasons.push('Each image must be 5 MB or smaller.');
+      reasons.push(t('editor.imageSizeLimitError', 'Each image must be 5 MB or smaller.'));
       continue;
     }
     validFiles.push(file);
   }
 
   if (validFiles.length === 0) {
-    setError([...new Set(reasons)].join(' ') || 'No valid images selected.');
+    setError([...new Set(reasons)].join(' ') || t('editor.noValidImagesError', 'No valid images selected.'));
     return;
   }
 
   const toUpload = validFiles.slice(0, remainingSlots);
   if (validFiles.length > remainingSlots) {
-    reasons.push(`Only uploading ${remainingSlots} image(s) to stay within the ${MAX_CASE_IMAGES}-image limit.`);
+    reasons.push(
+      t('editor.partialUploadWarning', {
+        remaining: remainingSlots,
+        max: MAX_CASE_IMAGES,
+        defaultValue: `Only uploading ${remainingSlots} image(s) to stay within the ${MAX_CASE_IMAGES}-image limit.`,
+      }),
+    );
   }
 
   const warningMsg = [...new Set(reasons)].join(' ');
@@ -101,7 +112,7 @@ function handleDeviceCaseUpload({
     onSuccess: (res) => {
       const uploadedUrls = Array.isArray(res?.urls) ? res.urls : [];
       if (uploadedUrls.length === 0) {
-        setError('Upload completed, but no image URLs were returned.');
+        setError(t('editor.noUrlsReturnedError', 'Upload completed, but no image URLs were returned.'));
         return;
       }
       setSelectedImages((prev) => {
@@ -116,12 +127,13 @@ function handleDeviceCaseUpload({
       });
     },
     onError: (err) => {
-      setError(err?.response?.data?.message || 'Failed to upload images. Please try again.');
+      setError(err?.response?.data?.message || t('editor.uploadImagesError', 'Failed to upload images. Please try again.'));
     },
   });
 }
 
 function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, compact = false }) {
+  const { t } = useTranslation('portfolio');
   const remaining = Math.max(0, MAX_CASE_IMAGES - selectedCount);
   const disabled = isUploading || remaining === 0;
 
@@ -143,7 +155,9 @@ function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, co
         }`}
       >
         {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-        {isUploading ? 'Uploading...' : `Upload from Device (${remaining} left)`}
+        {isUploading
+          ? t('editor.uploadingShort', 'Uploading...')
+          : t('editor.uploadFromDeviceCount', { remaining, defaultValue: `Upload from Device (${remaining} left)` })}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -164,25 +178,29 @@ function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, co
           : 'cursor-pointer border-primary/35 bg-primary/5 hover:border-primary hover:bg-primary/10'
       }`}
     >
-      <div className="flex items-center gap-3 text-center sm:text-left">
+      <div className="flex items-center gap-3 text-center sm:text-start">
         <div className="w-10 h-10 rounded-xl bg-base-200 border border-neutral-light flex items-center justify-center text-primary shrink-0">
           {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}
         </div>
         <div>
           <p className="text-xs font-bold text-base-content">
             {isUploading
-              ? 'Uploading photos from device...'
+              ? t('editor.uploadingFromDevice', 'Uploading photos from device...')
               : remaining === 0
-                ? `Maximum of ${MAX_CASE_IMAGES} photos reached`
-                : 'Upload from Device / Gallery'}
+                ? t('editor.maxPhotosReached', { max: MAX_CASE_IMAGES, defaultValue: `Maximum of ${MAX_CASE_IMAGES} photos reached` })
+                : t('editor.uploadFromDeviceGallery', 'Upload from Device / Gallery')}
           </p>
           <p className="text-[11px] text-base-content/60">
-            JPG, PNG, or WebP · Max 5 MB each · {remaining} of {MAX_CASE_IMAGES} slots remaining
+            {t('editor.caseImageRequirements', {
+              remaining,
+              max: MAX_CASE_IMAGES,
+              defaultValue: `JPG, PNG, or WebP · Max 5 MB each · ${remaining} of ${MAX_CASE_IMAGES} slots remaining`,
+            })}
           </p>
         </div>
       </div>
       <span className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-content text-[11px] font-bold shrink-0">
-        {isUploading ? 'Uploading...' : 'Choose Files'}
+        {isUploading ? t('editor.uploadingShort', 'Uploading...') : t('editor.chooseFiles', 'Choose Files')}
       </span>
       <input
         type="file"
@@ -196,7 +214,69 @@ function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, co
   );
 }
 
+function buildInitialCaptionMap(caseData) {
+  const map = {};
+  const imgs = Array.isArray(caseData?.selectedImages) ? caseData.selectedImages : [];
+  const labels = Array.isArray(caseData?.stepLabels) ? caseData.stepLabels : [];
+  imgs.forEach((url, idx) => {
+    const val = typeof labels[idx] === 'string' ? labels[idx].trim().slice(0, 50) : '';
+    if (url && val) map[url] = val;
+  });
+  return map;
+}
+
+function buildStepLabelsArray(selectedImages = [], captionMap = {}) {
+  const mapped = selectedImages
+    .slice(0, MAX_CASE_IMAGES)
+    .map((url) => (typeof captionMap[url] === 'string' ? captionMap[url].trim().slice(0, 50) : ''));
+  return mapped.some(Boolean) ? mapped : [];
+}
+
+function PhotoCaptionControl({ value = '', onChange, t }) {
+  const [focused, setFocused] = useState(false);
+  const quickChips = [
+    t('editor.captionChipBefore', 'Before'),
+    t('editor.captionChipAfter', 'After'),
+    t('editor.captionChipPreOp', 'Pre-op'),
+    t('editor.captionChipXray', 'X-Ray'),
+    t('editor.captionChipPostOp', 'Post-op'),
+  ];
+
+  return (
+    <div className="p-1.5 bg-base-100 border-t border-neutral-light space-y-1.5">
+      <input
+        type="text"
+        maxLength={50}
+        value={value}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t('editor.optionalCaptionPlaceholder', 'Optional caption (e.g. Pre-op)')}
+        className="w-full bg-base-200/80 text-base-content placeholder:text-base-content/45 border border-neutral-light rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary"
+      />
+      {focused && (
+        <div className="flex flex-wrap gap-1 pt-0.5">
+          {quickChips.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onChange(chip);
+              }}
+              className="px-1.5 py-0.5 rounded-md bg-base-200 hover:bg-primary/15 text-[10px] font-semibold text-base-content/75 hover:text-primary border border-neutral-light transition-colors cursor-pointer"
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BeforeAfterStatusBar({ selectedImages, beforeImage, afterImage, onClear }) {
+  const { t } = useTranslation('portfolio');
   if (selectedImages.length < 2) return null;
   const beforeIdx = beforeImage ? selectedImages.indexOf(beforeImage) : -1;
   const afterIdx = afterImage ? selectedImages.indexOf(afterImage) : -1;
@@ -206,20 +286,26 @@ function BeforeAfterStatusBar({ selectedImages, beforeImage, afterImage, onClear
     <div className="flex flex-wrap items-center justify-between gap-2 bg-base-100 border border-neutral-light rounded-xl px-3.5 py-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-2 text-base-content/80">
         <span className="font-bold uppercase text-[10px] tracking-wider text-base-content/60">
-          Before / After Slider:
+          {t('editor.beforeAfterSliderLabel', 'Before / After Slider:')}
         </span>
         {hasAny ? (
           <>
             <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${beforeIdx !== -1 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30' : 'bg-base-200 text-base-content/50 border border-neutral-light'}`}>
-              Before: {beforeIdx !== -1 ? `Photo #${beforeIdx + 1}` : 'Not set'}
+              {t('editor.beforeLabel', 'Before:')}{' '}
+              {beforeIdx !== -1
+                ? t('editor.photoNumber', { num: beforeIdx + 1, defaultValue: `Photo #${beforeIdx + 1}` })
+                : t('editor.notSet', 'Not set')}
             </span>
             <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${afterIdx !== -1 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'bg-base-200 text-base-content/50 border border-neutral-light'}`}>
-              After: {afterIdx !== -1 ? `Photo #${afterIdx + 1}` : 'Not set'}
+              {t('editor.afterLabel', 'After:')}{' '}
+              {afterIdx !== -1
+                ? t('editor.photoNumber', { num: afterIdx + 1, defaultValue: `Photo #${afterIdx + 1}` })
+                : t('editor.notSet', 'Not set')}
             </span>
           </>
         ) : (
           <span className="text-[11px] text-base-content/60">
-            Optional — pick a Before &amp; After photo below (defaults to first 2 photos).
+            {t('editor.beforeAfterHint', 'Optional — pick a Before & After photo below (defaults to first 2 photos).')}
           </span>
         )}
       </div>
@@ -229,7 +315,7 @@ function BeforeAfterStatusBar({ selectedImages, beforeImage, afterImage, onClear
           onClick={onClear}
           className="text-[11px] font-bold text-base-content/60 hover:text-error transition-colors cursor-pointer"
         >
-          Clear
+          {t('common:actions.clear', 'Clear')}
         </button>
       )}
     </div>
@@ -285,7 +371,7 @@ function ProfileIdentityForm({
   visibility,
   onToggleVisibility,
 }) {
-  const { t } = useTranslation('portfolio');
+  const { t } = useTranslation(['portfolio', 'common']);
   const [slugInput, setSlugInput] = useState(portfolio.slug || '');
   const [bio, setBio] = useState(portfolio.bio || '');
   const [yearsOfExperience, setYearsOfExperience] = useState(portfolio.yearsOfExperience || 0);
@@ -328,7 +414,10 @@ function ProfileIdentityForm({
         successTimerRef.current = setTimeout(() => setUpdateSuccess(false), 3000);
       },
       onError: (err) => {
-        setProfileError(err?.response?.data?.message || 'Failed to save profile changes. Please try again.');
+        setProfileError(
+          err?.response?.data?.message ||
+            t('editor.saveProfileError', 'Failed to save profile changes. Please try again.'),
+        );
       },
     });
   };
@@ -348,7 +437,9 @@ function ProfileIdentityForm({
           <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
             <Briefcase size={16} className="text-primary" />
           </div>
-          <h2 className="text-base font-bold text-base-content">Profile Identity</h2>
+          <h2 className="text-base font-bold text-base-content">
+            {t('editor.profileIdentity', 'Profile Identity')}
+          </h2>
         </div>
         <AnimatePresence>
           {updateSuccess && (
@@ -358,7 +449,7 @@ function ProfileIdentityForm({
               exit={{ opacity: 0 }}
               className="text-success text-xs font-bold flex items-center gap-1 bg-success/10 px-3 py-1.5 rounded-full"
             >
-              <CheckCircle2 size={14} /> Saved Successfully
+              <CheckCircle2 size={14} /> {t('editor.savedSuccess', 'Saved Successfully')}
             </motion.span>
           )}
         </AnimatePresence>
@@ -375,7 +466,8 @@ function ProfileIdentityForm({
         {/* Custom Portfolio URL / Slug */}
         <div className="space-y-2">
           <label className="text-sm font-bold text-base-content flex items-center gap-2">
-            <Link2 size={16} className="text-primary" /> Custom Portfolio URL
+            <Link2 size={16} className="text-primary" />{' '}
+            {t('editor.customUrl', 'Custom Portfolio URL')}
           </label>
           <div className="flex flex-col sm:flex-row sm:items-center rounded-xl border border-neutral-light bg-base-100 overflow-hidden focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all">
             <span className="px-4 py-2.5 sm:py-3 text-xs font-semibold text-base-content/55 bg-base-200/70 border-b sm:border-b-0 sm:border-e border-neutral-light select-all truncate">
@@ -388,12 +480,12 @@ function ProfileIdentityForm({
                 setSlugInput(e.target.value);
                 setProfileError('');
               }}
-              placeholder="dr-your-name"
+              placeholder={t('editor.slugPlaceholder', 'dr-your-name')}
               className="flex-1 bg-transparent py-2.5 sm:py-3 px-4 text-sm font-semibold text-base-content focus:outline-none"
             />
           </div>
           <p className="text-[11px] text-base-content/60">
-            Letters, numbers, and hyphens only (3–60 characters). Preview:{' '}
+            {t('editor.slugPatternHint', 'Letters, numbers, and hyphens only (3–60 characters). Preview:')}{' '}
             <span className="font-mono text-primary">/portfolio/{slugPreview || portfolio.slug}</span>
           </p>
         </div>
@@ -420,7 +512,10 @@ function ProfileIdentityForm({
             onChange={(e) => setBio(e.target.value)}
             rows={4}
             className="w-full bg-base-100 border border-neutral-light rounded-xl p-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none leading-relaxed"
-            placeholder="Introduce yourself to patients. Mention your specialties, philosophy, and professional background..."
+            placeholder={t(
+              'editor.professionalSummaryPlaceholder',
+              'Introduce yourself to patients. Mention your specialties, philosophy, and professional background...',
+            )}
           />
         </div>
 
@@ -443,13 +538,13 @@ function ProfileIdentityForm({
               />
             </div>
             <div className="relative">
-              <Clock className="absolute left-4 top-1/2 -translate-y-1/2 text-base-content/60 rtl:left-auto rtl:right-4" size={16} />
+              <Clock className="absolute start-4 top-1/2 -translate-y-1/2 text-base-content/60" size={16} />
               <input
                 type="number"
                 value={yearsOfExperience}
                 onChange={(e) => setYearsOfExperience(e.target.value)}
                 min="0"
-                className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 pl-10 pr-4 rtl:pl-4 rtl:pr-10 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 ps-10 pe-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
             </div>
           </div>
@@ -474,10 +569,12 @@ function ProfileIdentityForm({
               type="text"
               value={servicesInput}
               onChange={(e) => setServicesInput(e.target.value)}
-              placeholder="e.g. Implants, Cosmetic Dentistry, Orthodontics"
+              placeholder={t('editor.specialtiesPlaceholder', 'e.g. Implants, Cosmetic Dentistry, Orthodontics')}
               className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
-            <p className="text-[10px] text-base-content/60 font-medium">Separate specialties with commas.</p>
+            <p className="text-[10px] text-base-content/60 font-medium">
+              {t('editor.separateWithCommas', 'Separate specialties with commas.')}
+            </p>
           </div>
         </div>
 
@@ -505,7 +602,7 @@ function ProfileIdentityForm({
               type="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
-              placeholder="dr.name@example.com"
+              placeholder={t('editor.emailPlaceholder', 'dr.name@example.com')}
               className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
@@ -521,18 +618,18 @@ function ProfileIdentityForm({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-sm font-bold text-base-content flex items-center gap-2">
                 <Phone size={16} className="text-[#25D366] shrink-0" />
-                <span className="truncate">WhatsApp / Phone</span>
+                <span className="truncate">{t('editor.whatsappPhone', 'WhatsApp / Phone')}</span>
               </label>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <VisibilityToggle
                   visible={visibility?.whatsapp !== false}
                   onToggle={() => onToggleVisibility('whatsapp')}
-                  label={`WA: ${visibility?.whatsapp !== false ? t('visibility.visible', 'Visible') : t('visibility.hidden', 'Hidden')}`}
+                  label={`${t('visibility.waPrefix', 'WA')}: ${visibility?.whatsapp !== false ? t('visibility.visible', 'Visible') : t('visibility.hidden', 'Hidden')}`}
                 />
                 <VisibilityToggle
                   visible={visibility?.phone !== false}
                   onToggle={() => onToggleVisibility('phone')}
-                  label={`Call: ${visibility?.phone !== false ? t('visibility.visible', 'Visible') : t('visibility.hidden', 'Hidden')}`}
+                  label={`${t('visibility.callPrefix', 'Call')}: ${visibility?.phone !== false ? t('visibility.visible', 'Visible') : t('visibility.hidden', 'Hidden')}`}
                 />
               </div>
             </div>
@@ -540,7 +637,7 @@ function ProfileIdentityForm({
               type="text"
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="+20 123 456 7890"
+              placeholder={t('editor.phonePlaceholder', '+20 123 456 7890')}
               className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
           </div>
@@ -571,7 +668,7 @@ function ProfileIdentityForm({
                 type="text"
                 value={clinicName}
                 onChange={(e) => setClinicName(e.target.value)}
-                placeholder="e.g. Dental Care Center"
+                placeholder={t('editor.clinicNamePlaceholder', 'e.g. Dental Care Center')}
                 className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
             </div>
@@ -598,7 +695,7 @@ function ProfileIdentityForm({
                 type="text"
                 value={clinicAddress}
                 onChange={(e) => setClinicAddress(e.target.value)}
-                placeholder="Full street address or city..."
+                placeholder={t('editor.clinicAddressPlaceholder', 'Full street address or city...')}
                 className="w-full bg-base-100 border border-neutral-light rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
             </div>
@@ -628,7 +725,7 @@ function ProfileIdentityForm({
               />
             </div>
             <p className="text-[11px] text-base-content/60 leading-relaxed">
-              Display the documented cases trust badge in your public portfolio header banner.
+              {t('visibility.casesCountDesc', 'Display the documented cases trust badge in your public portfolio header banner.')}
             </p>
           </div>
 
@@ -653,7 +750,7 @@ function ProfileIdentityForm({
               />
             </div>
             <p className="text-[11px] text-base-content/60 leading-relaxed">
-              Display external profiles and social media icons on your public portfolio page.
+              {t('visibility.socialLinksDesc', 'Display external profiles and social media icons on your public portfolio page.')}
             </p>
           </div>
         </div>
@@ -664,7 +761,7 @@ function ProfileIdentityForm({
             disabled={isUpdating}
             className="bg-primary text-primary-content px-10 py-3 rounded-xl font-bold text-sm hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-primary/20 cursor-pointer"
           >
-            {isUpdating ? <Loader2 className="animate-spin" size={20} /> : 'Apply Profile Changes'}
+            {isUpdating ? <Loader2 className="animate-spin" size={20} /> : t('editor.applyChanges', 'Apply Profile Changes')}
           </button>
         </div>
       </form>
@@ -721,11 +818,88 @@ function getWindowedPageNumbers(currentPage, totalPages) {
   return unique;
 }
 
+// Inline clinical SVG illustrations for empty-portfolio mini previews & live poster sample demo
+const SAMPLE_PREOP_SVG_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#18181B"/>
+        <stop offset="100%" stop-color="#09090B"/>
+      </linearGradient>
+    </defs>
+    <rect width="600" height="750" fill="url(#bg)"/>
+    <circle cx="300" cy="360" r="220" fill="#27272A" opacity="0.45"/>
+    <path d="M210 230 C165 230 140 285 150 350 C162 425 205 510 228 595 C240 632 272 628 282 570 L296 470 C300 450 300 450 304 470 L318 570 C328 628 360 632 372 595 C395 510 438 425 450 350 C460 285 435 230 390 230 C345 230 328 258 300 258 C272 258 255 230 210 230 Z" fill="#52525B" stroke="#E4E4E7" stroke-width="10"/>
+    <path d="M236 285 C255 340 252 445 246 530 M364 285 C345 340 348 445 354 530" stroke="#EA580C" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <text x="300" y="690" text-anchor="middle" fill="#A1A1AA" font-family="sans-serif" font-size="22" font-weight="bold">DIAGNOSTIC PRE-OP</text>
+  </svg>`
+)}`;
+
+const SAMPLE_POSTOP_SVG_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750">
+    <defs>
+      <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E3A8A"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+    </defs>
+    <rect width="600" height="750" fill="url(#bg2)"/>
+    <circle cx="300" cy="360" r="225" fill="#2563EB" opacity="0.24"/>
+    <path d="M210 230 C165 230 140 285 150 350 C162 425 205 510 228 595 C240 632 272 628 282 570 L296 470 C300 450 300 450 304 470 L318 570 C328 628 360 632 372 595 C395 510 438 425 450 350 C460 285 435 230 390 230 C345 230 328 258 300 258 C272 258 255 230 210 230 Z" fill="#F8FAFC" stroke="#93C5FD" stroke-width="10"/>
+    <path d="M242 292 C258 345 256 440 250 518 M358 292 C342 345 344 440 350 518" stroke="#2563EB" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <path d="M235 258 Q300 292 365 258" stroke="#60A5FA" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <text x="300" y="690" text-anchor="middle" fill="#DBEAFE" font-family="sans-serif" font-size="22" font-weight="bold">RESTORED RESULT</text>
+  </svg>`
+)}`;
+
+function buildSamplePreviewCase(styleId, isArabic) {
+  const categoryByStyle = {
+    'radiograph-split': isArabic ? 'علاج جذور' : 'Endodontics',
+    'surgical-filmstrip': isArabic ? 'زراعة الأسنان' : 'Implant',
+    'clinical-signature': isArabic ? 'تجميل الأسنان' : 'Cosmetic',
+    classic: isArabic ? 'ترميم وتجميل' : 'Restorative',
+  };
+  const cat = categoryByStyle[styleId] || categoryByStyle.classic;
+  return {
+    _id: `sample-${styleId}`,
+    title: isArabic ? 'حالة سريرية تجريبية · ترميم متكامل' : 'Sample Case · Full Clinical Restoration',
+    description: isArabic
+      ? 'معاينة توضيحية لشكل عرض الحالات السريرية قبل وبعد.'
+      : 'Sample visual preview showing how your clinical photos and stage captions render in this style.',
+    treatmentType: [cat],
+    category: cat,
+    beforeImage: SAMPLE_PREOP_SVG_URI,
+    afterImage: SAMPLE_POSTOP_SVG_URI,
+    coverImage: SAMPLE_POSTOP_SVG_URI,
+    images: [SAMPLE_PREOP_SVG_URI, SAMPLE_POSTOP_SVG_URI],
+    selectedImages: [SAMPLE_PREOP_SVG_URI, SAMPLE_POSTOP_SVG_URI],
+    stepLabels: isArabic ? ['قبل العلاج', 'النتيجة النهائية'] : ['Pre-op', 'Final Result'],
+  };
+}
+
+function MiniDentalIcon({ variant = 'tooth', className = 'w-5 h-5' }) {
+  if (variant === 'radiograph') {
+    return (
+      <svg viewBox="0 0 36 36" className={className} fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="32" height="32" rx="4" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.5" />
+        <path d="M12.5 9C10 9 8.5 11.5 9.2 14.8C9.8 18.2 12 22.4 13.2 26.8C13.8 28.8 15.6 28.6 16.2 25.5L17.2 20.6C17.5 19.4 18.5 19.4 18.8 20.6L19.8 25.5C20.4 28.6 22.2 28.8 22.8 26.8C24 22.4 26.2 18.2 26.8 14.8C27.5 11.5 26 9 23.5 9C21.2 9 19.8 10.6 18 10.6C16.2 10.6 14.8 9 12.5 9Z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M14.4 13.2C15.2 16 15.1 20 14.7 23.5M21.6 13.2C20.8 16 20.9 20 21.3 23.5" stroke="#EA580C" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 36 36" className={className} fill="none" aria-hidden="true">
+      <path d="M12.5 8.5C9.5 8.5 7.8 11.2 8.4 14.8C9 18.6 11.4 23 12.8 27.6C13.4 29.6 15.4 29.4 16 26L17.2 20.4C17.5 19.2 18.5 19.2 18.8 20.4L20 26C20.6 29.4 22.6 29.6 23.2 27.6C24.6 23 27 18.6 27.6 14.8C28.2 11.2 26.5 8.5 23.5 8.5C21 8.5 19.8 10.2 18 10.2C16.2 10.2 15 8.5 12.5 8.5Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
 // ════════════════════════════════════════════════
 //  MAIN EDITOR PAGE
 // ════════════════════════════════════════════════
 export default function PortfolioEditorPage() {
-  const { t } = useTranslation('portfolio');
+  const { t, i18n } = useTranslation('portfolio');
+  const isArabic = i18n.language?.startsWith('ar');
   const user = useAuthStore((s) => s.user);
   const [page, setPage] = useState(1);
   const limit = 12;
@@ -734,6 +908,7 @@ export default function PortfolioEditorPage() {
 
   const totalPages = portfolio?.pagination?.totalPages || 1;
   const casesSectionRef = useRef(null);
+  const stylePickerRef = useRef(null);
 
   useEffect(() => {
     if (portfolio && page > totalPages) {
@@ -754,6 +929,7 @@ export default function PortfolioEditorPage() {
   const { mutate: createPortfolio, isPending: isCreating } = useCreatePortfolio();
   const { mutate: updatePortfolio, isPending: isUpdating } = useUpdatePortfolio();
   const { mutate: updateVisibilityMutation } = useUpdateVisibility();
+  const { mutate: updateShowcaseStyle, isPending: isUpdatingStyle } = useUpdateShowcaseStyle();
   const { mutate: uploadCoverPhoto, isPending: isUploadingCover } = useUploadPortfolioCover();
   const { mutate: uploadCv, isPending: isUploadingCv } = useUploadPortfolioCv();
   const { mutate: deleteCv, isPending: isDeletingCv } = useDeletePortfolioCv();
@@ -846,6 +1022,15 @@ export default function PortfolioEditorPage() {
   const [cvSaved, setCvSaved] = useState(false);
   const [isPreviewingCv, setIsPreviewingCv] = useState(false);
 
+  // Showcase Style feedback state
+  const [styleSaved, setStyleSaved] = useState(false);
+  const styleSavedTimerRef = useRef(null);
+  const [posterExportingCaseId, setPosterExportingCaseId] = useState(null);
+  const [posterPreviewCase, setPosterPreviewCase] = useState(null);
+  const [posterPreviewStyleOverride, setPosterPreviewStyleOverride] = useState(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState(null);
+
   // Tab state
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'cases'
 
@@ -881,10 +1066,16 @@ export default function PortfolioEditorPage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     if (!portfolio.isPublished) {
-      toast('Link copied! Remember to click "Go Live Now" before patients can view your portfolio.', {
-        icon: '⚠️',
-        duration: 4500,
-      });
+      toast(
+        t(
+          'editor.draftCopyReminder',
+          'Link copied! Remember to click "Go Live Now" before patients can view your portfolio.',
+        ),
+        {
+          icon: '⚠️',
+          duration: 4500,
+        },
+      );
     }
   };
 
@@ -926,6 +1117,128 @@ export default function PortfolioEditorPage() {
       onSuccess: () => flashCoverSaved(),
       onError: (err) => setCoverError(err?.response?.data?.message || 'Failed to update cover theme.'),
     });
+  };
+
+  const flashStyleSaved = () => {
+    setStyleSaved(true);
+    if (styleSavedTimerRef.current) clearTimeout(styleSavedTimerRef.current);
+    styleSavedTimerRef.current = setTimeout(() => setStyleSaved(false), 2500);
+  };
+
+  const handleSelectShowcaseStyle = (styleId) => {
+    updateShowcaseStyle(styleId, {
+      onSuccess: () => {
+        flashStyleSaved();
+        toast.success(t('editor.savedSuccess', 'Saved Successfully'));
+      },
+      onError: (err) => {
+        toast.error(err?.response?.data?.message || 'Failed to update showcase style.');
+      },
+    });
+  };
+
+  const getShowcaseStyleLabel = (styleId = 'classic') => {
+    switch (styleId) {
+      case 'surgical-filmstrip':
+        return t('editor.styleFilmstrip', 'Surgical Filmstrip');
+      case 'radiograph-split':
+        return t('editor.styleRadiograph', 'Radiograph Split');
+      case 'clinical-signature':
+        return t('editor.styleSignature', 'Clinical Signature');
+      default:
+        return t('editor.styleClassic', 'Clinical Classic');
+    }
+  };
+
+  const handlePreviewStyleCard = (styleId) => {
+    const firstCase = portfolio?.publishedCases?.[0] || null;
+    setPosterPreviewStyleOverride(styleId);
+    setPosterPreviewCase(firstCase || buildSamplePreviewCase(styleId, isArabic));
+  };
+
+  const handleJumpToStylePicker = () => {
+    setActiveTab('profile');
+    setTimeout(() => {
+      stylePickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 90);
+  };
+
+  const handleDownloadCasePoster = async (c) => {
+    if (posterExportingCaseId) return;
+    setPosterExportingCaseId(c._id);
+    try {
+      const effectiveStyle =
+        c.cardStyle && c.cardStyle !== 'inherit'
+          ? c.cardStyle
+          : portfolio?.showcaseStyle || 'classic';
+
+      await exportCasePoster({
+        caseData: c,
+        dentistName: user?.name ? formatDoctorDisplayName(user.name) : 'Dentist',
+        clinicName: portfolio?.clinicName || '',
+        style: effectiveStyle,
+        isArabic,
+      });
+      toast.success(t('public.posterGenerated', 'Social poster exported successfully!'));
+    } catch (err) {
+      console.error('Error generating poster:', err);
+      toast.error(t('public.posterFailed', 'Failed to generate social poster.'));
+    } finally {
+      setPosterExportingCaseId(null);
+    }
+  };
+
+  const handleDownloadPortfolioPdf = async () => {
+    if (isExportingPdf || !portfolio) return;
+    setIsExportingPdf(true);
+    setPdfProgress(null);
+    try {
+      const publishedInMemory = (portfolio?.publishedCases || []).filter(
+        (c) => c?.isPublished !== false,
+      );
+      let exportCases = publishedInMemory;
+      let resolvedTotalCount = totalAllCases;
+
+      if (
+        portfolio?.slug &&
+        publishedInMemory.length < 40 &&
+        totalAllCases > publishedInMemory.length
+      ) {
+        const res = await api.get(
+          `/api/portfolio/public/${encodeURIComponent(portfolio.slug)}?page=1&limit=40`,
+        );
+        const fetched = (res?.data?.cases || []).filter((c) => c?.isPublished !== false);
+        if (fetched.length > 0) {
+          exportCases = fetched;
+        }
+        if (typeof res?.data?.pagination?.totalItems === 'number') {
+          resolvedTotalCount = res.data.pagination.totalItems;
+        }
+      }
+
+      await exportPortfolioPdf({
+        portfolio: {
+          ...portfolio,
+          visibility,
+          dentist: portfolio?.dentist || {
+            name: user?.name || '',
+            profilePhoto: user?.profilePhoto || null,
+          },
+        },
+        cases: exportCases,
+        totalCasesCount: resolvedTotalCount,
+        slug: portfolio?.slug,
+        isArabic,
+        onProgress: (progress) => setPdfProgress(progress),
+      });
+      toast.success(t('editor.pdfExported', 'Portfolio PDF exported!'));
+    } catch (err) {
+      console.error('Error generating portfolio PDF:', err);
+      toast.error(t('editor.pdfFailed', 'Failed to generate portfolio PDF.'));
+    } finally {
+      setIsExportingPdf(false);
+      setPdfProgress(null);
+    }
   };
 
   const flashCvSaved = () => {
@@ -1046,7 +1359,7 @@ export default function PortfolioEditorPage() {
   const handleMovePosition = (caseId, targetPosition) => {
     const pos = parseInt(targetPosition, 10);
     if (isNaN(pos) || pos < 1) {
-      toast.error('Please enter a valid rank position.');
+      toast.error(t('editor.rankInvalidToast', 'Please enter a valid rank position.'));
       return;
     }
     movePositionMutation(
@@ -1057,7 +1370,7 @@ export default function PortfolioEditorPage() {
           toast.success(t('cases.positionUpdated', 'Case position updated successfully'));
         },
         onError: (err) => {
-          toast.error(err?.response?.data?.message || 'Failed to move case position');
+          toast.error(err?.response?.data?.message || t('toast.updateError', 'Failed to move case position'));
         },
       }
     );
@@ -1087,11 +1400,13 @@ export default function PortfolioEditorPage() {
   if (!portfolio) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <SEO title="Portfolio Editor" noindex />
+        <SEO title={t('editor.title', 'Portfolio Editor')} noindex />
         <div>
-          <h1 className="text-xl lg:text-2xl font-extrabold text-base-content tracking-tight">Portfolio</h1>
+          <h1 className="text-xl lg:text-2xl font-extrabold text-base-content tracking-tight">
+            {t('editor.portfolioLabel', 'Portfolio')}
+          </h1>
           <p className="text-xs sm:text-sm text-base-content/70 mt-0.5">
-            Create your public portfolio to showcase your dental work.
+            {t('editor.createSubtitle', 'Create your public portfolio to showcase your dental work.')}
           </p>
         </div>
 
@@ -1099,29 +1414,45 @@ export default function PortfolioEditorPage() {
           <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-5">
             <Briefcase size={32} className="text-primary" />
           </div>
-          <h2 className="text-xl font-extrabold text-base-content mb-2">Create Your Portfolio</h2>
+          <h2 className="text-xl font-extrabold text-base-content mb-2">
+            {t('editor.createPortfolioTitle', 'Create Your Portfolio')}
+          </h2>
           <p className="text-sm text-base-content/60 max-w-md mx-auto mb-6">
-            Build a beautiful, shareable page to showcase your clinical work to patients and colleagues. Like Behance, but for dentists.
+            {t(
+              'editor.createPortfolioDesc',
+              'Build a beautiful, shareable page to showcase your clinical work to patients and colleagues. Like Behance, but for dentists.',
+            )}
           </p>
 
-          <div className="bg-primary/5 border border-primary/20 rounded-2xl p-5 max-w-md mx-auto mb-8 text-left">
+          <div className="bg-primary/5 border border-primary/20 rounded-2xl p-5 max-w-md mx-auto mb-8 text-start">
             <h3 className="text-sm font-bold text-primary mb-3 flex items-center gap-2">
-              <AlertCircle size={16} /> How to build your portfolio?
+              <AlertCircle size={16} /> {t('editor.howToAddPhotos', 'How to build your portfolio?')}
             </h3>
             <p className="text-xs text-base-content/70 leading-relaxed mb-3">
-              You can start showcasing your work right away in two easy ways:
+              {t('editor.howToAddPhotosDesc', 'You can start showcasing your work right away in two easy ways:')}
             </p>
-            <ol className="text-xs text-base-content/70 list-decimal list-inside space-y-2 ml-1 font-medium">
-              <li><strong>Upload directly from your phone or computer gallery</strong> (up to 8 photos per case).</li>
-              <li>Or pick existing clinical photos from your <strong>Session Media Library</strong>.</li>
-              <li>Mark your <strong>Before &amp; After</strong> photos, preview your draft, and go live!</li>
+            <ol className="text-xs text-base-content/70 list-decimal list-inside space-y-2 ms-1 font-medium">
+              <li>
+                <strong>{t('editor.howToBuildList.step1Bold', 'Upload directly from your phone or computer gallery')}</strong>{' '}
+                {t('editor.howToBuildList.step1Rest', '(up to 8 photos per case).')}
+              </li>
+              <li>
+                {t('editor.howToBuildList.step2Pre', 'Or pick existing clinical photos from your')}{' '}
+                <strong>{t('editor.howToBuildList.step2Library', 'Session Media Library')}</strong>.
+              </li>
+              <li>
+                {t('editor.howToBuildList.step3Pre', 'Mark your')}{' '}
+                <strong>{t('editor.howToBuildList.step3Mid', 'Before & After')}</strong>{' '}
+                {t('editor.howToBuildList.step3Post', 'photos, preview your draft, and go live!')}
+              </li>
             </ol>
           </div>
           {claimedData?.claimedSlug && (
             <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary/10 border border-primary/20 text-xs font-bold text-primary mb-6 max-w-md mx-auto">
               <Link2 size={15} className="shrink-0 text-primary" />
               <span className="truncate">
-                Reserved Link: <span className="font-mono underline">dentstory.site/portfolio/{claimedData.claimedSlug}</span>
+                {t('editor.reservedLink', 'Reserved Link:')}{' '}
+                <span className="font-mono underline">dentstory.site/portfolio/{claimedData.claimedSlug}</span>
               </span>
             </div>
           )}
@@ -1132,7 +1463,12 @@ export default function PortfolioEditorPage() {
             className="px-8"
           >
             <Plus size={18} />
-            {claimedData?.claimedSlug ? `Create Portfolio (${claimedData.claimedSlug})` : 'Create Portfolio'}
+            {claimedData?.claimedSlug
+              ? t('editor.createPortfolioSlug', {
+                  slug: claimedData.claimedSlug,
+                  defaultValue: `Create Portfolio (${claimedData.claimedSlug})`,
+                })
+              : t('editor.createBtn', 'Create Portfolio')}
           </Button>
         </Card>
       </div>
@@ -1144,11 +1480,11 @@ export default function PortfolioEditorPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <SEO title="Portfolio Editor" noindex />
+      <SEO title={t('editor.title', 'Portfolio Editor')} noindex />
 
       {/* ── 1. Identity Dashboard Header ── */}
       <div className="bg-base-200 border border-neutral-light shadow-sm rounded-2xl p-4 sm:p-6 overflow-hidden relative">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -mr-32 -mt-32 pointer-events-none" />
+        <div className="absolute top-0 end-0 w-64 h-64 bg-primary/5 rounded-full -me-32 -mt-32 pointer-events-none" />
 
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -1157,12 +1493,14 @@ export default function PortfolioEditorPage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-base-content tracking-tight">Public Portfolio</h1>
+                <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-base-content tracking-tight">
+                  {t('editor.publicPortfolio', 'Public Portfolio')}
+                </h1>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${portfolio.isPublished
                   ? 'bg-success/10 text-success border-success/20'
                   : 'bg-warning/15 text-warning border-warning/30'
                   }`}>
-                  {portfolio.isPublished ? 'Live' : 'Draft'}
+                  {portfolio.isPublished ? t('editor.live', 'Live') : t('editor.draft', 'Draft')}
                 </span>
               </div>
               <div className="mt-1 flex items-center gap-2 max-w-full">
@@ -1217,14 +1555,14 @@ export default function PortfolioEditorPage() {
                 <Globe size={16} />
               )}
               {isToggling
-                ? 'Updating...'
+                ? t('editor.updatingStatus', 'Updating...')
                 : portfolio.isPublished
-                  ? 'Unpublish'
-                  : 'Go Live Now'}
+                  ? t('editor.unpublish', 'Unpublish')
+                  : t('editor.goLive', 'Go Live Now')}
             </button>
 
-            {/* Copy & Preview (Always available — Preview Draft when unpublished) */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* Copy, Preview & PDF Export (Always available — Preview Draft when unpublished) */}
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <a
                 href={publicUrl}
                 target="_blank"
@@ -1232,7 +1570,11 @@ export default function PortfolioEditorPage() {
                 className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all whitespace-nowrap"
               >
                 <Eye size={16} className="shrink-0" />
-                <span>{portfolio.isPublished ? 'Preview' : 'Preview Draft'}</span>
+                <span>
+                  {portfolio.isPublished
+                    ? t('editor.preview', 'Preview')
+                    : t('editor.previewDraft', 'Preview Draft')}
+                </span>
               </a>
               <button
                 type="button"
@@ -1240,7 +1582,26 @@ export default function PortfolioEditorPage() {
                 className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-base-100 text-base-content/75 border border-neutral-light hover:border-primary/40 hover:text-primary transition-all cursor-pointer whitespace-nowrap"
               >
                 {copied ? <Check size={16} className="text-success shrink-0" /> : <Share2 size={16} className="shrink-0" />}
-                <span>{copied ? 'Copied' : 'Share'}</span>
+                <span>{copied ? t('editor.copied', 'Copied') : t('editor.share', 'Share')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExportingPdf}
+                onClick={handleDownloadPortfolioPdf}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {isExportingPdf ? (
+                  <Loader2 size={16} className="animate-spin shrink-0 text-primary" />
+                ) : (
+                  <FileDown size={16} className="shrink-0 text-primary" />
+                )}
+                <span>
+                  {isExportingPdf
+                    ? `${t('editor.exportingPdf', 'Generating PDF...')}${
+                        pdfProgress ? ` (${pdfProgress.current}/${pdfProgress.total})` : ''
+                      }`
+                    : t('editor.downloadPortfolioPdf', 'Download Portfolio PDF')}
+                </span>
               </button>
             </div>
           </div>
@@ -1457,10 +1818,13 @@ export default function PortfolioEditorPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm sm:text-base font-bold text-base-content truncate">
-                  {formatDoctorDisplayName(user?.name || 'Dentist')}
+                  {formatDoctorDisplayName(user?.name || 'Dentist', isArabic)}
                 </p>
                 <p className="text-xs text-base-content/60">
-                  Your public portfolio displays your account profile photo and display name.
+                  {t(
+                    'editor.accountIdentityDesc',
+                    'Your public portfolio displays your account profile photo and display name.',
+                  )}
                 </p>
               </div>
             </div>
@@ -1468,7 +1832,7 @@ export default function PortfolioEditorPage() {
               to="/profile"
               className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all shrink-0"
             >
-              <span>Update Photo &amp; Name in Account Settings</span>
+              <span>{t('editor.updateAccountSettingsBtn', 'Update Photo & Name in Account Settings')}</span>
               <ExternalLink size={13} />
             </Link>
           </div>
@@ -1486,13 +1850,20 @@ export default function PortfolioEditorPage() {
                       <ImageIcon size={16} className="text-primary" />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-base font-bold text-base-content">Profile Cover Appearance</h2>
-                      <p className="text-[11px] text-base-content/60">Upload a custom clinic banner or choose a curated clinical preset.</p>
+                      <h2 className="text-base font-bold text-base-content">
+                        {t('editor.coverAppearanceTitle', 'Profile Cover Appearance')}
+                      </h2>
+                      <p className="text-[11px] text-base-content/60">
+                        {t(
+                          'editor.coverAppearanceSubtitle',
+                          'Upload a custom clinic banner or choose a curated clinical preset.',
+                        )}
+                      </p>
                     </div>
                   </div>
                   {coverSaved && (
                     <span className="text-success text-xs font-bold flex items-center gap-1 bg-success/10 px-3 py-1.5 rounded-full shrink-0">
-                      <CheckCircle2 size={14} /> Updated
+                      <CheckCircle2 size={14} /> {t('editor.updatedBadge', 'Updated')}
                     </span>
                   )}
                 </div>
@@ -1509,7 +1880,7 @@ export default function PortfolioEditorPage() {
                   <BrandedPortfolioCover
                     coverPhoto={portfolio.coverPhoto}
                     coverTheme={activeCoverTheme}
-                    alt="Profile cover preview"
+                    alt={t('editor.coverAppearanceTitle', 'Profile cover preview')}
                     className="w-full h-36 sm:h-44 rounded-2xl"
                     patternId="editor-portfolio-cover-grid"
                     compact
@@ -1522,7 +1893,7 @@ export default function PortfolioEditorPage() {
                           : 'bg-black/45 text-white border-white/15'
                       }`}
                     >
-                      {hasCustomCover ? 'Custom Cover Photo' : activePreset.name}
+                      {hasCustomCover ? t('editor.customCoverBadge', 'Custom Cover Photo') : activePreset.name}
                     </span>
                   </BrandedPortfolioCover>
 
@@ -1537,7 +1908,11 @@ export default function PortfolioEditorPage() {
                         }`}
                       >
                         {isUploadingCover ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                        <span>{isUploadingCover ? 'Uploading Cover...' : 'Upload Cover Photo'}</span>
+                        <span>
+                          {isUploadingCover
+                            ? t('editor.uploadingCover', 'Uploading Cover...')
+                            : t('editor.uploadCoverPhoto', 'Upload Cover Photo')}
+                        </span>
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
@@ -1555,22 +1930,24 @@ export default function PortfolioEditorPage() {
                           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-base-100 text-error border border-error/30 hover:bg-error/10 disabled:opacity-50 transition-all cursor-pointer"
                         >
                           <Trash2 size={14} />
-                          <span>Remove Cover Photo</span>
+                          <span>{t('editor.removeCoverPhoto', 'Remove Cover Photo')}</span>
                         </button>
                       )}
                     </div>
                     <p className="text-[11px] text-base-content/60">
-                      JPG, PNG, or WebP · Max 5 MB · Recommended 1600×500
+                      {t('editor.coverRequirements', 'JPG, PNG, or WebP · Max 5 MB · Recommended 1600×500')}
                     </p>
                   </div>
 
                   {/* Curated Cover Theme Presets */}
                   <div className="pt-4 border-t border-neutral-light space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-base-content">Curated Cover Presets</span>
+                      <span className="text-xs font-bold text-base-content">
+                        {t('editor.curatedCoverPresets', 'Curated Cover Presets')}
+                      </span>
                       {hasCustomCover && (
                         <span className="text-[11px] text-base-content/60">
-                          Shown whenever no custom cover photo is set
+                          {t('editor.customCoverOverrideHint', 'Shown whenever no custom cover photo is set')}
                         </span>
                       )}
                     </div>
@@ -1603,6 +1980,385 @@ export default function PortfolioEditorPage() {
                         );
                       })}
                     </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* ── Editorial Showcase Style Selector ── */}
+          {(() => {
+            const currentStyle = portfolio.showcaseStyle || 'classic';
+            const firstCase = portfolio?.publishedCases?.[0] || null;
+            const samplePhotoA =
+              firstCase?.beforeImage ||
+              firstCase?.coverImage ||
+              firstCase?.selectedImages?.[0] ||
+              firstCase?.images?.[0] ||
+              '';
+            const samplePhotoB =
+              firstCase?.afterImage ||
+              firstCase?.selectedImages?.[1] ||
+              firstCase?.images?.[1] ||
+              samplePhotoA;
+            const samplePhotoC =
+              firstCase?.selectedImages?.[2] ||
+              firstCase?.images?.[2] ||
+              samplePhotoA;
+            const sigName = user?.name
+              ? formatDoctorDisplayName(user.name, false)
+              : 'Dr. Signature';
+
+            const STYLES = [
+              {
+                id: 'classic',
+                name: t('editor.styleClassic', 'Clinical Classic'),
+                desc: t(
+                  'editor.styleClassicDesc',
+                  'Clean, balanced clinical card layout suited for all dental specialties.',
+                ),
+                recommended: t('editor.styleClassicRec', 'All Specialties'),
+                wireframe: (
+                  <div className="w-full h-28 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2 flex flex-col justify-between gap-1.5 overflow-hidden shadow-xs">
+                    <div className="grid grid-cols-2 gap-1 flex-1 min-h-0">
+                      <div className="relative rounded-md overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+                        <SafeImage
+                          src={samplePhotoA}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          fallback={<MiniDentalIcon variant="tooth" className="w-6 h-6 text-slate-400" />}
+                          fallbackClassName="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-800"
+                        />
+                        <span className="absolute bottom-1 start-1 px-1 py-px rounded text-[6px] font-bold uppercase bg-black/65 text-white leading-none">
+                          Before
+                        </span>
+                      </div>
+                      <div className="relative rounded-md overflow-hidden bg-blue-50 dark:bg-slate-800 border border-blue-200/80 dark:border-blue-800/50">
+                        <SafeImage
+                          src={samplePhotoB}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          fallback={<MiniDentalIcon variant="tooth" className="w-6 h-6 text-blue-600 dark:text-blue-400" />}
+                          fallbackClassName="w-full h-full flex items-center justify-center bg-blue-50/70 dark:bg-slate-800"
+                        />
+                        <span className="absolute bottom-1 end-1 px-1 py-px rounded text-[6px] font-bold uppercase bg-blue-600 text-white leading-none">
+                          After
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="h-1.5 w-3/4 rounded-full bg-slate-800/80 dark:bg-slate-200/80" />
+                        <div className="h-1 w-1/2 rounded-full bg-slate-400/60 dark:bg-slate-500/70" />
+                      </div>
+                      <span className="px-1.5 py-0.5 rounded-full bg-blue-600/10 text-blue-700 dark:text-blue-300 border border-blue-600/20 text-[7px] font-bold shrink-0">
+                        Esthetic
+                      </span>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'surgical-filmstrip',
+                name: t('editor.styleFilmstrip', 'Surgical Filmstrip'),
+                desc: t(
+                  'editor.styleFilmstripDesc',
+                  'Sequential step-by-step filmstrip (01 → 04) ideal for surgery and implants.',
+                ),
+                recommended: t('editor.styleFilmstripRec', 'Surgery & Implants'),
+                wireframe: (
+                  <div
+                    dir="ltr"
+                    className="w-full h-28 rounded-lg bg-[#0B0D10] border border-white/15 px-2 py-1.5 flex flex-col justify-between text-[#F8FAFC] overflow-hidden"
+                  >
+                    {/* Top film perforations */}
+                    <div className="flex items-center justify-between px-0.5">
+                      {[0, 1, 2, 3, 4, 5, 6].map((dot) => (
+                        <span
+                          key={dot}
+                          className="w-1.5 h-1 rounded-[1px] bg-[#1F2430] border border-white/20"
+                        />
+                      ))}
+                    </div>
+                    {/* Sequential film frames */}
+                    <div className="grid grid-cols-3 gap-1 flex-1 my-1 min-h-0">
+                      {[samplePhotoA, samplePhotoC, samplePhotoB].map((src, idx) => (
+                        <div
+                          key={idx}
+                          className="relative rounded-xs overflow-hidden bg-[#151922] border border-white/15"
+                        >
+                          <SafeImage
+                            src={src}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            fallback={<MiniDentalIcon variant="tooth" className="w-5 h-5 text-slate-400" />}
+                            fallbackClassName="w-full h-full flex items-center justify-center bg-[#151922]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    {/* Connected 01 · 02 · 03 timeline nodes */}
+                    <div className="relative flex items-center justify-between px-3 py-0.5">
+                      <span className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-[1px] bg-white/25" />
+                      {['01', '02', '03'].map((stepNum, i) => (
+                        <span
+                          key={stepNum}
+                          className={`relative z-10 px-1 rounded-full text-[6.5px] font-mono font-bold leading-tight border ${
+                            i === 2
+                              ? 'bg-white text-[#0B0D10] border-white'
+                              : 'bg-[#151922] text-slate-200 border-white/30'
+                          }`}
+                        >
+                          {stepNum}
+                        </span>
+                      ))}
+                    </div>
+                    {/* Bottom film perforations */}
+                    <div className="flex items-center justify-between px-0.5">
+                      {[0, 1, 2, 3, 4, 5, 6].map((dot) => (
+                        <span
+                          key={dot}
+                          className="w-1.5 h-1 rounded-[1px] bg-[#1F2430] border border-white/20"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'radiograph-split',
+                name: t('editor.styleRadiograph', 'Radiograph Split'),
+                desc: t(
+                  'editor.styleRadiographDesc',
+                  'Carbon black & burnt-orange diagnostic layout built for endodontics and X-rays.',
+                ),
+                recommended: t('editor.styleRadiographRec', 'Endo & X-Rays'),
+                wireframe: (
+                  <div
+                    dir="ltr"
+                    className="w-full h-28 rounded-lg bg-[#09090B] border border-[#27272A] flex text-[#FAFAFA] overflow-hidden"
+                  >
+                    {/* Start vertical ENDO outlined initials + mm ruler ticks */}
+                    <div className="w-[34%] bg-[#111114] border-r border-[#EA580C]/60 px-1.5 py-1.5 flex items-center justify-between relative shrink-0">
+                      <div className="flex flex-col items-center justify-center leading-[0.95] font-black text-[11px] tracking-tight select-none mx-auto">
+                        {['E', 'N', 'D', 'O'].map((ch, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              WebkitTextStroke: '1px rgba(251, 146, 60, 0.9)',
+                              color: idx === 0 ? 'rgba(234, 88, 12, 0.25)' : 'transparent',
+                            }}
+                          >
+                            {ch}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex flex-col justify-between h-full py-0.5 items-end">
+                        {[0, 1, 2, 3, 4, 5, 6].map((tIdx) => (
+                          <span
+                            key={tIdx}
+                            className={`h-[1px] bg-[#EA580C] ${tIdx % 2 === 0 ? 'w-2' : 'w-1 opacity-60'}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {/* End monochrome radiograph frames */}
+                    <div className="flex-1 p-1.5 flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[6px] font-mono uppercase tracking-wider text-zinc-400">
+                          X-RAY · SERIES
+                        </span>
+                        <span className="px-1 py-px rounded-xs bg-[#EA580C] text-white text-[6px] font-mono font-bold leading-none">
+                          DX
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-1 flex-1 min-h-0">
+                        <div className="relative rounded-xs overflow-hidden bg-zinc-900 border border-[#27272A]">
+                          <SafeImage
+                            src={samplePhotoA}
+                            alt=""
+                            className="w-full h-full object-cover grayscale contrast-125"
+                            fallback={<MiniDentalIcon variant="radiograph" className="w-6 h-6 text-zinc-300" />}
+                            fallbackClassName="w-full h-full flex items-center justify-center bg-zinc-900"
+                          />
+                        </div>
+                        <div className="relative rounded-xs overflow-hidden bg-zinc-900 border border-[#EA580C]/55">
+                          <SafeImage
+                            src={samplePhotoB}
+                            alt=""
+                            className="w-full h-full object-cover grayscale contrast-125"
+                            fallback={<MiniDentalIcon variant="radiograph" className="w-6 h-6 text-orange-300" />}
+                            fallbackClassName="w-full h-full flex items-center justify-center bg-zinc-900"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'clinical-signature',
+                name: t('editor.styleSignature', 'Clinical Signature'),
+                desc: t(
+                  'editor.styleSignatureDesc',
+                  'Split-tone aesthetic poster highlighting Before & After results with your signature.',
+                ),
+                recommended: t('editor.styleSignatureRec', 'Cosmetic & Before/After'),
+                wireframe: (
+                  <div
+                    dir="ltr"
+                    className="w-full h-28 rounded-lg bg-[#F8FAFC] dark:bg-slate-900 border border-blue-200/80 dark:border-blue-900/60 flex overflow-hidden"
+                  >
+                    {/* Start royal blue stacked category typography */}
+                    <div className="w-[38%] bg-[#2563EB] text-white p-2 flex flex-col justify-between shrink-0">
+                      <span className="text-[6px] font-mono uppercase tracking-widest text-blue-100/90">
+                        CASE
+                      </span>
+                      <div className="font-black text-[12px] leading-[0.95] tracking-tight">
+                        <div>PE</div>
+                        <div className="text-blue-200">DO</div>
+                      </div>
+                      <span className="w-5 h-[2px] rounded-full bg-white/85" />
+                    </div>
+                    {/* End dual Before / After frames + signature */}
+                    <div className="flex-1 p-1.5 flex flex-col justify-between min-w-0">
+                      <div className="grid grid-cols-2 gap-1 flex-1 min-h-0">
+                        <div className="relative rounded-xs overflow-hidden bg-slate-200 dark:bg-slate-800 border border-slate-300/70 dark:border-slate-700">
+                          <SafeImage
+                            src={samplePhotoA}
+                            alt=""
+                            className="w-full h-full object-cover grayscale"
+                            fallback={<MiniDentalIcon variant="tooth" className="w-5 h-5 text-slate-500" />}
+                            fallbackClassName="w-full h-full flex items-center justify-center bg-slate-200 dark:bg-slate-800"
+                          />
+                        </div>
+                        <div className="relative rounded-xs overflow-hidden bg-blue-50 dark:bg-slate-800 border border-blue-500/40">
+                          <SafeImage
+                            src={samplePhotoB}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            fallback={<MiniDentalIcon variant="tooth" className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
+                            fallbackClassName="w-full h-full flex items-center justify-center bg-blue-50 dark:bg-slate-800"
+                          />
+                        </div>
+                      </div>
+                      {/* Signature flourish */}
+                      <div className="pt-1 flex items-center justify-between gap-1">
+                        <svg viewBox="0 0 64 14" className="w-11 h-3 text-[#2563EB] dark:text-blue-400 shrink-0" fill="none" aria-hidden="true">
+                          <path
+                            d="M2 11 C8 3, 13 2, 16 9 C18 12, 23 5, 29 8 C35 10, 41 4, 48 9 C52 11, 58 8, 62 6"
+                            stroke="currentColor"
+                            strokeWidth="1.4"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <span className="text-[6.5px] font-semibold italic text-slate-500 dark:text-slate-400 truncate">
+                          {sigName}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ),
+              },
+            ];
+
+            return (
+              <div
+                ref={stylePickerRef}
+                className="bg-base-200 border border-neutral-light rounded-2xl overflow-hidden shadow-sm"
+              >
+                <div className="px-4 sm:px-6 py-4 border-b border-neutral-light flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <Sparkles size={16} className="text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-base font-bold text-base-content">
+                        {t('editor.showcaseStyleTitle', 'Clinical Case & Poster Style')}
+                      </h2>
+                      <p className="text-[11px] text-base-content/65">
+                        {t(
+                          'editor.showcaseStyleSubtitle',
+                          'Choose the visual template used to showcase your cases on your public portfolio, social posters, and PDF dossier.',
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  {styleSaved && (
+                    <span className="text-success text-xs font-bold flex items-center gap-1 bg-success/10 px-3 py-1.5 rounded-full">
+                      <CheckCircle2 size={14} /> {t('editor.savedSuccess', 'Updated')}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-4 sm:p-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {STYLES.map((st) => {
+                      const isSelected = currentStyle === st.id;
+                      return (
+                        <div
+                          key={st.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={isSelected}
+                          onClick={() => !isUpdatingStyle && handleSelectShowcaseStyle(st.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              if (!isUpdatingStyle) handleSelectShowcaseStyle(st.id);
+                            }
+                          }}
+                          className={`group text-start rounded-xl p-3 bg-base-100 border-2 transition-all cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+                            isUpdatingStyle ? 'opacity-70 pointer-events-none' : ''
+                          } ${
+                            isSelected
+                              ? 'border-primary ring-2 ring-primary/20 shadow-sm'
+                              : 'border-neutral-light hover:border-primary/50'
+                          }`}
+                        >
+                          <div>
+                            <div className="relative mb-2.5">
+                              {st.wireframe}
+                              {isSelected && (
+                                <span className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full bg-primary text-primary-content flex items-center justify-center shadow-md z-10">
+                                  <Check size={12} strokeWidth={3} />
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <h3 className="text-xs sm:text-sm font-bold text-base-content truncate">
+                                {st.name}
+                              </h3>
+                              {isSelected && (
+                                <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
+                                  {t('editor.activeBadge', 'Active')}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-[11px] text-base-content/65 leading-relaxed line-clamp-2">
+                              {st.desc}
+                            </p>
+                          </div>
+
+                          <div className="mt-3 pt-2 border-t border-neutral-light/60 flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-primary font-semibold truncate">
+                              {st.recommended}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePreviewStyleCard(st.id);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-base-200 hover:bg-primary hover:text-primary-content text-base-content/80 border border-neutral-light/80 font-bold transition-colors shrink-0 cursor-pointer"
+                            >
+                              <Eye size={11} />
+                              <span>{t('editor.previewStyle', 'Preview')}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1831,21 +2587,56 @@ export default function PortfolioEditorPage() {
                 </div>
               </div>
 
+              {/* Quick Showcase Style Status Bar */}
+              <div className="px-4 sm:px-6 py-2.5 bg-primary/5 border-b border-neutral-light flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 text-xs text-base-content/80 min-w-0">
+                  <Sparkles size={14} className="text-primary shrink-0" />
+                  <span className="truncate">
+                    {t('editor.activeCaseStyleLabel', 'Active Case Style')}:{' '}
+                    <strong className="font-bold text-base-content">
+                      {getShowcaseStyleLabel(portfolio?.showcaseStyle || 'classic')}
+                    </strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleJumpToStylePicker}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer shrink-0"
+                >
+                  <span>{t('editor.changeStyle', 'Change Style')}</span>
+                  <ChevronRight size={13} className="rtl:rotate-180" />
+                </button>
+              </div>
+
               {totalAllCases === 0 ? (
                 <div className="text-center py-16 px-4 bg-base-100 rounded-2xl border-2 border-dashed border-base-content/5 m-4 sm:m-6">
                   <div className="w-16 h-16 rounded-full bg-base-200 flex items-center justify-center mx-auto mb-4 shadow-sm">
                     <ImageIcon size={28} className="text-base-content/30" />
                   </div>
-                  <h3 className="text-sm font-bold text-base-content mb-2">No Clinical Cases Yet</h3>
+                  <h3 className="text-sm font-bold text-base-content mb-2">
+                    {t('cases.noClinicalCases', 'No Clinical Cases Yet')}
+                  </h3>
 
-                  <div className="bg-base-200 border border-neutral-light rounded-xl p-5 max-w-sm mx-auto mb-6 text-left">
+                  <div className="bg-base-200 border border-neutral-light rounded-xl p-5 max-w-sm mx-auto mb-6 text-start">
                     <h4 className="text-xs font-bold text-base-content mb-3 flex items-center gap-2">
-                      <AlertCircle size={14} className="text-primary" /> Ready to add your first case?
+                      <AlertCircle size={14} className="text-primary" />{' '}
+                      {t('editor.readyAddFirstCase', 'Ready to add your first case?')}
                     </h4>
-                    <ol className="text-xs text-base-content/70 list-decimal list-inside space-y-2 ml-1 font-medium">
-                      <li>Upload up to <strong>8 photos</strong> directly from your phone or computer gallery</li>
-                      <li>Or pick existing clinical photos from your <strong>Session Media Library</strong></li>
-                      <li>Select a cover &amp; optional <strong>Before / After</strong> pair to publish!</li>
+                    <ol className="text-xs text-base-content/70 list-decimal list-inside space-y-2 ms-1 font-medium">
+                      <li>
+                        {t('editor.casesOnboard1Pre', 'Upload up to')}{' '}
+                        <strong>{t('editor.casesOnboard1Bold', '8 photos')}</strong>{' '}
+                        {t('editor.casesOnboard1Post', 'directly from your phone or computer gallery')}
+                      </li>
+                      <li>
+                        {t('editor.casesOnboard2Pre', 'Or pick existing clinical photos from your')}{' '}
+                        <strong>{t('editor.casesOnboard2Bold', 'Session Media Library')}</strong>
+                      </li>
+                      <li>
+                        {t('editor.casesOnboard3Pre', 'Select a cover & optional')}{' '}
+                        <strong>{t('editor.casesOnboard3Bold', 'Before / After')}</strong>{' '}
+                        {t('editor.casesOnboard3Post', 'pair to publish!')}
+                      </li>
                     </ol>
                   </div>
 
@@ -1854,7 +2645,7 @@ export default function PortfolioEditorPage() {
                     onClick={() => setAddCaseModal(true)}
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-content text-xs font-bold hover:bg-primary/90 transition-colors cursor-pointer"
                   >
-                    <Plus size={15} /> Add Your First Case Study
+                    <Plus size={15} /> {t('editor.addFirstCaseBtn', 'Add Your First Case Study')}
                   </button>
                 </div>
               ) : (
@@ -2092,7 +2883,7 @@ export default function PortfolioEditorPage() {
                                   type="button"
                                   onClick={() => setRankPopoverCaseId(null)}
                                   className="w-5 h-5 rounded-md text-base-content/60 hover:text-base-content hover:bg-base-300 flex items-center justify-center transition-colors cursor-pointer"
-                                  title="Close"
+                                  title={t('public.close', 'Close')}
                                 >
                                   <X size={12} />
                                 </button>
@@ -2150,14 +2941,14 @@ export default function PortfolioEditorPage() {
                                 <button
                                   onClick={() => handleReorder(c._id, 'up')}
                                   className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-black/60 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/80 transition-colors"
-                                  title="Move Up"
+                                  title={t('cases.moveUp', 'Move Up')}
                                 >
                                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>
                                 </button>
                                 <button
                                   onClick={() => handleReorder(c._id, 'down')}
                                   className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-black/60 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/80 transition-colors"
-                                  title="Move Down"
+                                  title={t('cases.moveDown', 'Move Down')}
                                 >
                                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
                                 </button>
@@ -2167,16 +2958,37 @@ export default function PortfolioEditorPage() {
                             {/* Action Buttons */}
                             <div className="flex gap-1">
                               <button
+                                type="button"
+                                onClick={() => setPosterPreviewCase(c)}
+                                className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-slate-800/85 hover:bg-slate-900 text-white flex items-center justify-center shadow-lg transition-all active:scale-90 cursor-pointer"
+                                title={t('editor.livePosterPreview', 'Live Poster Preview')}
+                              >
+                                <Eye size={15} className="sm:size-[13px]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadCasePoster(c)}
+                                disabled={posterExportingCaseId === c._id}
+                                className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-black/75 hover:bg-black text-white flex items-center justify-center shadow-lg transition-all active:scale-90 cursor-pointer disabled:opacity-50"
+                                title={t('editor.downloadPoster', 'Download Social Poster (PNG)')}
+                              >
+                                {posterExportingCaseId === c._id ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <ImageIcon size={15} className="sm:size-[13px]" />
+                                )}
+                              </button>
+                              <button
                                 onClick={() => setEditCaseModal(c)}
                                 className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-primary text-white flex items-center justify-center shadow-lg hover:bg-primary/90 transition-all active:scale-90"
-                                title="Edit Case"
+                                title={t('cases.editCase', 'Edit Case')}
                               >
                                 <Pencil size={16} className="sm:size-[14px]" />
                               </button>
                               <button
                                 onClick={() => setConfirmDelete(c._id)}
                                 className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-red-600 text-white flex items-center justify-center shadow-lg hover:bg-red-700 transition-all active:scale-90"
-                                title="Delete Case"
+                                title={t('cases.deleteCase', 'Delete Case')}
                               >
                                 <Trash2 size={16} className="sm:size-[14px]" />
                               </button>
@@ -2199,15 +3011,20 @@ export default function PortfolioEditorPage() {
                             {hasBeforeAfter ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary">
                                 <ArrowLeftRight size={10} />
-                                Before &amp; After
+                                {t('public.beforeAfter', 'Before & After')}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-base-content/60">
                                 <Images size={11} />
-                                {totalImages} {totalImages === 1 ? 'Photo' : 'Photos'}
+                                {totalImages}{' '}
+                                {totalImages === 1
+                                  ? t('cases.photoSingular', 'Photo')
+                                  : t('cases.photoPlural', 'Photos')}
                               </span>
                             )}
-                            <span className="text-[10px] text-base-content/60 font-medium italic">Published</span>
+                            <span className="text-[10px] text-base-content/60 font-medium italic">
+                              {t('cases.published', 'Published')}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -2303,16 +3120,44 @@ export default function PortfolioEditorPage() {
       {/* ── Add Case Modal ── */}
       <AnimatePresence>
         {addCaseModal && (
-          <AddCaseModal onClose={() => setAddCaseModal(false)} />
+          <AddCaseModal
+            portfolioShowcaseStyle={portfolio?.showcaseStyle || 'classic'}
+            clinicName={portfolio?.clinicName || ''}
+            onClose={() => setAddCaseModal(false)}
+          />
         )}
       </AnimatePresence>
 
       {/* ── Edit Case Modal ── */}
       <AnimatePresence>
         {editCaseModal && (
-          <EditCaseModal caseData={editCaseModal} onClose={() => setEditCaseModal(null)} />
+          <EditCaseModal
+            caseData={editCaseModal}
+            portfolioShowcaseStyle={portfolio?.showcaseStyle || 'classic'}
+            clinicName={portfolio?.clinicName || ''}
+            onClose={() => setEditCaseModal(null)}
+          />
         )}
       </AnimatePresence>
+
+      {/* ── Live Social Poster Preview Modal (Cases Tab & Style Picker) ── */}
+      <CasePosterPreviewModal
+        isOpen={Boolean(posterPreviewCase)}
+        onClose={() => {
+          setPosterPreviewCase(null);
+          setPosterPreviewStyleOverride(null);
+        }}
+        caseData={posterPreviewCase}
+        initialStyle={
+          posterPreviewStyleOverride ||
+          (posterPreviewCase?.cardStyle && posterPreviewCase.cardStyle !== 'inherit'
+            ? posterPreviewCase.cardStyle
+            : portfolio?.showcaseStyle || 'classic')
+        }
+        dentistName={user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist'}
+        clinicName={portfolio?.clinicName || ''}
+        onApplyStyle={posterPreviewStyleOverride ? handleSelectShowcaseStyle : undefined}
+      />
 
       {/* ── Confirm Delete Modal ── */}
       <AnimatePresence>
@@ -2330,13 +3175,28 @@ export default function PortfolioEditorPage() {
               <div className="w-12 h-12 rounded-full bg-error/10 flex items-center justify-center mx-auto mb-4">
                 <Trash2 size={24} className="text-error" />
               </div>
-              <h3 className="font-bold text-lg text-base-content mb-2">Remove Case?</h3>
+              <h3 className="font-bold text-lg text-base-content mb-2">
+                {t('cases.removeCase', 'Remove Case?')}
+              </h3>
               <p className="text-sm text-base-content/70 mb-6">
-                This will remove the case from your public portfolio. The original session data is not affected.
+                {t(
+                  'cases.removeCaseDesc',
+                  'This will remove the case from your public portfolio. The original session data is not affected.',
+                )}
               </p>
               <div className="flex gap-3">
-                <button onClick={() => setConfirmDelete(null)} className="flex-1 px-4 py-2 rounded-xl font-semibold hover:bg-base-100 transition-colors text-base-content/70">Cancel</button>
-                <button onClick={() => handleDeleteCase(confirmDelete)} className="flex-1 px-4 py-2 rounded-xl bg-error text-white font-semibold hover:bg-error/90 transition-colors">Remove</button>
+                <button
+                  onClick={() => setConfirmDelete(null)}
+                  className="flex-1 px-4 py-2 rounded-xl font-semibold hover:bg-base-100 transition-colors text-base-content/70"
+                >
+                  {t('cases.cancel', 'Cancel')}
+                </button>
+                <button
+                  onClick={() => handleDeleteCase(confirmDelete)}
+                  className="flex-1 px-4 py-2 rounded-xl bg-error text-white font-semibold hover:bg-error/90 transition-colors"
+                >
+                  {t('common:actions.remove', 'Remove')}
+                </button>
               </div>
             </motion.div>
           </div>
@@ -2362,7 +3222,10 @@ function saveCustomCategory(cat) {
 // ════════════════════════════════════════════════
 //  ADD CASE MODAL (Multi-step Image Picker)
 // ════════════════════════════════════════════════
-function AddCaseModal({ onClose }) {
+function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName = '' }) {
+  const { t, i18n } = useTranslation(['portfolio', 'common']);
+  const isArabic = i18n.language?.startsWith('ar');
+  const user = useAuthStore((s) => s.user);
   const { data: library, isLoading: isLibraryLoading } = useMediaLibrary();
   const { mutate: publishCase, isPending } = usePublishCase();
   const { mutate: uploadImages, isPending: isUploading } = useUploadPortfolioImages();
@@ -2380,12 +3243,15 @@ function AddCaseModal({ onClose }) {
   const [error, setError] = useState('');
   const [customCatInput, setCustomCatInput] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
+  const [cardStyle, setCardStyle] = useState('inherit');
+  const [imageCaptions, setImageCaptions] = useState({});
+  const [isPosterPreviewOpen, setIsPosterPreviewOpen] = useState(false);
 
   const allCategories = [...new Set([...TREATMENT_TYPES, ...getCustomCategories()])];
 
   const toggleTreatmentType = (type) => {
     setTreatmentTypes((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
+      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
     );
     setError('');
   };
@@ -2405,7 +3271,12 @@ function AddCaseModal({ onClose }) {
   const toggleImage = (url) => {
     const isSelected = selectedImages.includes(url);
     if (!isSelected && selectedImages.length >= MAX_CASE_IMAGES) {
-      setError(`You can select a maximum of ${MAX_CASE_IMAGES} images per case.`);
+      setError(
+        t('cases.maxSelectionError', {
+          max: MAX_CASE_IMAGES,
+          defaultValue: `You can select a maximum of ${MAX_CASE_IMAGES} images per case.`,
+        }),
+      );
       return;
     }
     setError('');
@@ -2414,6 +3285,12 @@ function AddCaseModal({ onClose }) {
       : [...selectedImages, url];
     setSelectedImages(newSelections);
     if (isSelected) {
+      setImageCaptions((prev) => {
+        if (!(url in prev)) return prev;
+        const nextMap = { ...prev };
+        delete nextMap[url];
+        return nextMap;
+      });
       if (coverImage === url) {
         setCoverImage(newSelections.length > 0 ? newSelections[0] : '');
       }
@@ -2430,6 +3307,12 @@ function AddCaseModal({ onClose }) {
   const removeImage = (url) => {
     const next = selectedImages.filter((u) => u !== url);
     setSelectedImages(next);
+    setImageCaptions((prev) => {
+      if (!(url in prev)) return prev;
+      const nextMap = { ...prev };
+      delete nextMap[url];
+      return nextMap;
+    });
     if (coverImage === url) {
       setCoverImage(next.length > 0 ? next[0] : '');
     }
@@ -2471,6 +3354,7 @@ function AddCaseModal({ onClose }) {
       setSelectedImages,
       setCoverImage,
       setError,
+      t,
     });
   };
 
@@ -2487,11 +3371,20 @@ function AddCaseModal({ onClose }) {
   const nextStep = () => {
     setError('');
     if (step === 1) {
-      if (selectedImages.length === 0) { setError('Select or upload at least one image to proceed.'); return; }
+      if (selectedImages.length === 0) {
+        setError(t('cases.selectImageToProceedError', 'Select or upload at least one image to proceed.'));
+        return;
+      }
       setStep(2);
     } else if (step === 2) {
-      if (!title.trim()) { setError('Title is required to proceed.'); return; }
-      if (treatmentTypes.length === 0) { setError('Select at least one treatment type.'); return; }
+      if (!title.trim()) {
+        setError(t('cases.titleRequiredProceedError', 'Title is required to proceed.'));
+        return;
+      }
+      if (treatmentTypes.length === 0) {
+        setError(t('cases.selectTreatmentProceedError', 'Select at least one treatment type to proceed.'));
+        return;
+      }
       if (!coverImage && selectedImages.length > 0) setCoverImage(selectedImages[0]);
       setStep(3);
     }
@@ -2503,28 +3396,41 @@ function AddCaseModal({ onClose }) {
     setError('');
 
     if (!title.trim()) {
-      setError('Title is required to publish.');
+      setError(t('cases.titleRequiredPublishError', 'Title is required to publish.'));
       return;
     }
     if (selectedImages.length === 0) {
-      setError('Select or upload at least one image to publish.');
+      setError(t('cases.selectImagePublishError', 'Select or upload at least one image to publish.'));
       return;
     }
     if (selectedImages.length > MAX_CASE_IMAGES) {
-      setError(`Maximum of ${MAX_CASE_IMAGES} images allowed per case.`);
+      setError(
+        t('editor.maxImagesError', {
+          max: MAX_CASE_IMAGES,
+          defaultValue: `Maximum of ${MAX_CASE_IMAGES} images allowed per case.`,
+        }),
+      );
       return;
     }
     if ((beforeImage && !afterImage) || (!beforeImage && afterImage)) {
-      setError('Please select both a Before and After image, or clear the partial selection.');
+      setError(
+        t(
+          'cases.beforeAfterPairError',
+          'Please select both a Before and After image, or clear the partial selection.',
+        ),
+      );
       return;
     }
 
     const resolvedCover = selectedImages.includes(coverImage) ? coverImage : selectedImages[0];
+    const parsedStepLabels = buildStepLabelsArray(selectedImages, imageCaptions);
 
     publishCase({
       title: title.trim(),
       description,
       category,
+      cardStyle,
+      stepLabels: parsedStepLabels,
       treatmentType: treatmentTypes.length > 0 ? treatmentTypes : ['General'],
       selectedImages,
       coverImage: resolvedCover,
@@ -2532,7 +3438,7 @@ function AddCaseModal({ onClose }) {
       afterImage: afterImage || null,
     }, {
       onSuccess: () => onClose(),
-      onError: (err) => setError(err?.response?.data?.message || 'Failed to publish case'),
+      onError: (err) => setError(err?.response?.data?.message || t('cases.publishFailedError', 'Failed to publish case')),
     });
   };
 
@@ -2551,7 +3457,9 @@ function AddCaseModal({ onClose }) {
       >
         <div className="p-4 sm:p-6 border-b border-neutral-light bg-base-100/60 shrink-0">
           <div className="flex items-center justify-between mb-3 sm:mb-4">
-            <h3 className="font-bold text-lg sm:text-xl text-base-content tracking-tight">Post New Result</h3>
+            <h3 className="font-bold text-lg sm:text-xl text-base-content tracking-tight">
+              {t('cases.postNewResult', 'Post New Result')}
+            </h3>
             <button onClick={onClose} className="p-2 rounded-xl border border-neutral-light hover:bg-base-100 transition-colors text-base-content">
               <X size={20} />
             </button>
@@ -2567,7 +3475,11 @@ function AddCaseModal({ onClose }) {
               </div>
             ))}
             <span className="ms-1 sm:ms-2 text-xs font-bold text-base-content/60 uppercase tracking-wider truncate">
-              {step === 1 ? 'Media Library' : step === 2 ? 'Clinical Details' : 'Final Preview'}
+              {step === 1
+                ? t('cases.mediaLibrary', 'Media Library')
+                : step === 2
+                  ? t('cases.clinicalDetails', 'Clinical Details')
+                  : t('cases.finalPreview', 'Final Preview')}
             </span>
           </div>
         </div>
@@ -2585,18 +3497,24 @@ function AddCaseModal({ onClose }) {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-base-100 p-3 rounded-2xl border border-neutral-light shadow-sm">
                 <div className="flex items-center gap-3">
                   <div className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${selectedImages.length >= MAX_CASE_IMAGES ? 'bg-error/10 text-error border-error/30' : 'bg-primary/10 text-primary border-primary/30'}`}>
-                    {selectedImages.length} / {MAX_CASE_IMAGES} Selected
+                    {t('cases.selectedOfMax', {
+                      count: selectedImages.length,
+                      max: MAX_CASE_IMAGES,
+                      defaultValue: `${selectedImages.length} / ${MAX_CASE_IMAGES} Selected`,
+                    })}
                   </div>
-                  <p className="text-[10px] font-bold text-base-content/60 uppercase tracking-tight">Maximum allowed per case</p>
+                  <p className="text-[10px] font-bold text-base-content/60 uppercase tracking-tight">
+                    {t('cases.maxPerCase', 'Maximum allowed per case')}
+                  </p>
                 </div>
                 <div className="relative flex-1 max-w-xs">
-                  <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-base-content/60" />
+                  <Search size={16} className="absolute start-4 top-1/2 -translate-y-1/2 text-base-content/60" />
                   <input
                     type="text"
-                    placeholder="Search records..."
+                    placeholder={t('cases.searchRecords', 'Search records...')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-base-200 text-base-content border border-neutral-light rounded-xl py-2 px-11 text-xs focus:outline-none focus:border-primary"
+                    className="w-full bg-base-200 text-base-content border border-neutral-light rounded-xl py-2 ps-11 pe-4 text-xs focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -2610,17 +3528,21 @@ function AddCaseModal({ onClose }) {
               {selectedImages.length > 0 && (
                 <div className="border border-neutral-light rounded-2xl p-3 bg-base-100 space-y-2">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/60">
-                    Selected Photos ({selectedImages.length} / {MAX_CASE_IMAGES})
+                    {t('cases.selectedPhotosCount', {
+                      count: selectedImages.length,
+                      max: MAX_CASE_IMAGES,
+                      defaultValue: `Selected Photos (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                    })}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {selectedImages.map((img, i) => (
                       <div key={img} className="relative w-14 h-14 rounded-xl overflow-hidden border border-primary/40 bg-base-200">
-                        <SafeImage src={img} className="w-full h-full object-cover" alt={`Selected ${i + 1}`} />
+                        <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
                         <button
                           type="button"
                           onClick={() => removeImage(img)}
-                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
-                          title="Remove image"
+                          className="absolute top-0.5 end-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
+                          title={t('cases.removeImage', 'Remove image')}
                         >
                           <X size={10} />
                         </button>
@@ -2632,7 +3554,7 @@ function AddCaseModal({ onClose }) {
 
               <div className="space-y-4">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/60">
-                  Or Choose from Session Media Library
+                  {t('cases.chooseFromMediaLibrary', 'Or Choose from Session Media Library')}
                 </p>
                 {isLibraryLoading ? (
                   <MediaLibrarySkeleton />
@@ -2648,7 +3570,7 @@ function AddCaseModal({ onClose }) {
                           <div key={i} onClick={() => toggleImage(img)} className={`aspect-square rounded-xl overflow-hidden cursor-pointer relative border-2 ${selectedImages.includes(img) ? 'border-primary shadow-lg scale-95' : 'border-transparent hover:border-primary/40'}`}>
                             <SafeImage src={img} className="w-full h-full object-cover" alt="" />
                             {selectedImages.includes(img) && (
-                              <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-primary text-primary-content flex items-center justify-center">
+                              <div className="absolute top-1 end-1 w-5 h-5 rounded-full bg-primary text-primary-content flex items-center justify-center">
                                 <Check size={12} strokeWidth={4} />
                               </div>
                             )}
@@ -2665,18 +3587,22 @@ function AddCaseModal({ onClose }) {
           {step === 2 && (
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
               <div className="space-y-2">
-                <label className="text-sm font-bold text-base-content">Clinical Title *</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.clinicalTitle', 'Clinical Title *')}
+                </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Upper Jaw Reconstruction"
+                  placeholder={t('cases.clinicalTitlePlaceholder', 'e.g. Upper Jaw Reconstruction')}
                   className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-bold text-base-content">Procedure Summary</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.procedureSummary', 'Procedure Summary')}
+                </label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -2686,18 +3612,22 @@ function AddCaseModal({ onClose }) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-bold text-base-content">Card Highlight Tag (Optional — shown publicly)</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.cardHighlightTag', 'Card Highlight Tag (Optional — shown publicly)')}
+                </label>
                 <input
                   type="text"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="e.g. Smile Makeover, Single Visit, Full Arch"
+                  placeholder={t('cases.cardHighlightPlaceholder', 'e.g. Smile Makeover, Single Visit, Full Arch')}
                   className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
               </div>
 
               <div className="space-y-3">
-                <label className="text-sm font-bold text-base-content">Treatment Type *</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.treatmentType', 'Treatment Type *')}
+                </label>
 
                 {/* Selected tags */}
                 {treatmentTypes.length > 0 && (
@@ -2711,7 +3641,7 @@ function AddCaseModal({ onClose }) {
                         <button
                           type="button"
                           onClick={() => toggleTreatmentType(cat)}
-                          className="hover:text-error transition-colors ml-0.5"
+                          className="hover:text-error transition-colors ms-0.5"
                         >
                           <X size={12} strokeWidth={3} />
                         </button>
@@ -2747,7 +3677,7 @@ function AddCaseModal({ onClose }) {
                       className="px-4 py-2 rounded-xl text-xs font-bold border border-dashed border-primary/40 text-primary/70 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all flex items-center gap-1"
                     >
                       <Plus size={12} />
-                      Custom
+                      {t('cases.custom', 'Custom')}
                     </button>
                   )}
                 </div>
@@ -2759,7 +3689,7 @@ function AddCaseModal({ onClose }) {
                       type="text"
                       autoFocus
                       className="flex-1 bg-base-100 text-base-content border border-neutral-light rounded-xl py-2 px-4 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                      placeholder="Type custom category..."
+                      placeholder={t('cases.customPlaceholder', 'Type custom category...')}
                       value={customCatInput}
                       onChange={(e) => setCustomCatInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -2773,7 +3703,7 @@ function AddCaseModal({ onClose }) {
                       disabled={!customCatInput.trim()}
                       className="px-4 py-2 bg-primary text-primary-content rounded-xl text-xs font-bold disabled:opacity-40 transition-all"
                     >
-                      Add
+                      {t('cases.add', 'Add')}
                     </button>
                     <button
                       type="button"
@@ -2785,6 +3715,27 @@ function AddCaseModal({ onClose }) {
                   </div>
                 )}
               </div>
+
+              {/* Showcase Card Style Override */}
+              <div className="space-y-2 pt-2 border-t border-neutral-light/60">
+                <label className="text-sm font-bold text-base-content flex items-center justify-between">
+                  <span>{t('editor.cardStyle', 'Card Style')}</span>
+                  <span className="text-[11px] font-normal text-base-content/60">
+                    {t('cases.optionalOverride', 'Optional override')}
+                  </span>
+                </label>
+                <select
+                  value={cardStyle}
+                  onChange={(e) => setCardStyle(e.target.value)}
+                  className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-2.5 px-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                >
+                  <option value="inherit">{t('editor.inheritStyle', 'Inherit Portfolio Style')}</option>
+                  <option value="classic">{t('editor.styleClassic', 'Clinical Classic')}</option>
+                  <option value="surgical-filmstrip">{t('editor.styleFilmstrip', 'Surgical Filmstrip')}</option>
+                  <option value="radiograph-split">{t('editor.styleRadiograph', 'Radiograph Split')}</option>
+                  <option value="clinical-signature">{t('editor.styleSignature', 'Clinical Signature')}</option>
+                </select>
+              </div>
             </motion.div>
           )}
 
@@ -2792,11 +3743,17 @@ function AddCaseModal({ onClose }) {
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
               <div className="bg-base-100 rounded-2xl p-6 border border-neutral-light">
                 <h4 className="font-bold text-xl text-base-content mb-2">{title}</h4>
-                <p className="text-sm text-base-content/60 leading-relaxed italic">{description || 'No description provided.'}</p>
+                <p className="text-sm text-base-content/60 leading-relaxed italic">
+                  {description || t('cases.noDescriptionProvided', 'No description provided.')}
+                </p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-base-content/60 uppercase">
-                  Pick Cover &amp; Image Order ({selectedImages.length} / {MAX_CASE_IMAGES})
+                  {t('cases.pickCoverAndOrder', {
+                    count: selectedImages.length,
+                    max: MAX_CASE_IMAGES,
+                    defaultValue: `Pick Cover & Image Order (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                  })}
                 </p>
                 {selectedImages.length < MAX_CASE_IMAGES && (
                   <DeviceImageUploadZone
@@ -2813,47 +3770,47 @@ function AddCaseModal({ onClose }) {
                 afterImage={afterImage}
                 onClear={() => { setBeforeImage(null); setAfterImage(null); setError(''); }}
               />
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {selectedImages.map((img, i) => {
                   const isBefore = beforeImage === img;
                   const isAfter = afterImage === img;
                   return (
-                    <div key={img} className={`rounded-2xl overflow-hidden border-2 bg-base-100 transition-all ${coverImage === img ? 'border-primary shadow-lg' : 'border-neutral-light hover:border-primary/50'}`}>
+                    <div key={img} className={`rounded-2xl overflow-hidden border-2 bg-base-100 transition-all flex flex-col ${coverImage === img ? 'border-primary shadow-lg' : 'border-neutral-light hover:border-primary/50'}`}>
                       <div onClick={() => setCoverImage(img)} className="cursor-pointer aspect-square overflow-hidden relative">
-                        <SafeImage src={img} className="w-full h-full object-cover" alt={`Selected ${i + 1}`} />
+                        <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
                         {selectedImages.length > 1 && (
-                          <div className="absolute top-1.5 left-1.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                          <div className="absolute top-1.5 start-1.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
                               disabled={i === 0}
                               onClick={() => moveImage(i, -1)}
                               className="w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-black/85 disabled:opacity-30 transition-colors"
-                              title="Move Earlier"
+                              title={t('cases.moveEarlier', 'Move Earlier')}
                             >
-                              <ChevronLeft size={14} />
+                              <ChevronLeft size={14} className="rtl:rotate-180" />
                             </button>
                             <button
                               type="button"
                               disabled={i === selectedImages.length - 1}
                               onClick={() => moveImage(i, 1)}
                               className="w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-black/85 disabled:opacity-30 transition-colors"
-                              title="Move Later"
+                              title={t('cases.moveLater', 'Move Later')}
                             >
-                              <ChevronRight size={14} />
+                              <ChevronRight size={14} className="rtl:rotate-180" />
                             </button>
                           </div>
                         )}
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); removeImage(img); }}
-                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-error transition-colors"
-                          title="Remove image"
+                          className="absolute top-1.5 end-1.5 w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-error transition-colors"
+                          title={t('cases.removeImage', 'Remove image')}
                         >
                           <X size={12} />
                         </button>
                         {coverImage === img && (
-                          <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 bg-primary text-primary-content text-[8px] font-bold rounded-md uppercase tracking-widest shadow">
-                            Main
+                          <span className="absolute bottom-1.5 end-1.5 px-2 py-0.5 bg-primary text-primary-content text-[8px] font-bold rounded-md uppercase tracking-widest shadow">
+                            {t('cases.mainBadge', 'Main')}
                           </span>
                         )}
                       </div>
@@ -2868,7 +3825,7 @@ function AddCaseModal({ onClose }) {
                                 : 'bg-base-100 text-base-content/70 border border-neutral-light hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400'
                             }`}
                           >
-                            Before
+                            {t('cases.beforeBtn', 'Before')}
                           </button>
                           <button
                             type="button"
@@ -2879,10 +3836,17 @@ function AddCaseModal({ onClose }) {
                                 : 'bg-base-100 text-base-content/70 border border-neutral-light hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400'
                             }`}
                           >
-                            After
+                            {t('cases.afterBtn', 'After')}
                           </button>
                         </div>
                       )}
+                      <PhotoCaptionControl
+                        value={imageCaptions[img] || ''}
+                        onChange={(val) =>
+                          setImageCaptions((prev) => ({ ...prev, [img]: val }))
+                        }
+                        t={t}
+                      />
                     </div>
                   );
                 })}
@@ -2891,21 +3855,56 @@ function AddCaseModal({ onClose }) {
           )}
         </div>
 
-        <div className="p-4 sm:p-6 border-t border-neutral-light bg-base-100/60 flex items-center justify-between flex-row-reverse gap-2 shrink-0">
+        <div className="p-4 sm:p-6 border-t border-neutral-light bg-base-100/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            {step > 1 && (
+              <button onClick={() => setStep(s => s - 1)} className="px-4 sm:px-5 py-2.5 font-bold text-xs text-base-content/70 hover:bg-base-200 rounded-xl border border-neutral-light transition-all">
+                {t('cases.back', 'Back')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsPosterPreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold border border-neutral-light hover:border-primary text-base-content hover:text-primary transition-all cursor-pointer"
+              title={t('editor.livePosterPreview', 'Live Poster Preview')}
+            >
+              <Eye size={14} />
+              <span>{t('editor.livePosterPreview', 'Live Poster Preview')}</span>
+            </button>
+          </div>
           {step < 3 ? (
             <Button onClick={nextStep} disabled={isUploading} className="px-5 sm:px-8 shadow-xl shadow-primary/20">
-              Next Stage <ChevronRight size={18} />
+              {t('cases.nextStage', 'Next Stage')} <ChevronRight size={18} className="rtl:rotate-180" />
             </Button>
           ) : (
             <Button onClick={handleSubmit} loading={isPending} disabled={isUploading} className="px-6 sm:px-10 shadow-xl shadow-primary/20">
-              Publish Clinical Case
+              {t('cases.publishClinicalCase', 'Publish Clinical Case')}
             </Button>
-          )}
-          {step > 1 && (
-            <button onClick={() => setStep(s => s - 1)} className="px-4 sm:px-5 py-2.5 font-bold text-xs text-base-content/70 hover:bg-base-200 rounded-xl border border-neutral-light transition-all">Back</button>
           )}
         </div>
       </motion.div>
+
+      <CasePosterPreviewModal
+        isOpen={isPosterPreviewOpen}
+        onClose={() => setIsPosterPreviewOpen(false)}
+        caseData={{
+          _id: 'draft',
+          title: title.trim() || t('cases.untitledCase', 'Clinical Case Study'),
+          description,
+          category,
+          treatmentType: treatmentTypes.length > 0 ? treatmentTypes : ['General'],
+          selectedImages,
+          coverImage: selectedImages.includes(coverImage) ? coverImage : selectedImages[0],
+          beforeImage,
+          afterImage,
+          stepLabels: buildStepLabelsArray(selectedImages, imageCaptions),
+          cardStyle,
+        }}
+        initialStyle={cardStyle && cardStyle !== 'inherit' ? cardStyle : portfolioShowcaseStyle}
+        dentistName={user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist'}
+        clinicName={clinicName}
+        onApplyStyle={(nextStyle) => setCardStyle(nextStyle)}
+      />
     </div>
   );
 }
@@ -2922,7 +3921,10 @@ function UserIcon({ name }) {
 // ════════════════════════════════════════════════
 //  EDIT CASE MODAL
 // ════════════════════════════════════════════════
-function EditCaseModal({ caseData, onClose }) {
+function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', clinicName = '' }) {
+  const { t, i18n } = useTranslation(['portfolio', 'common']);
+  const isArabic = i18n.language?.startsWith('ar');
+  const user = useAuthStore((s) => s.user);
   const { data: library, isLoading: isLibraryLoading } = useMediaLibrary();
   const { mutate: editCase, isPending } = useEditCase();
   const { mutate: uploadImages, isPending: isUploading } = useUploadPortfolioImages();
@@ -2948,12 +3950,16 @@ function EditCaseModal({ caseData, onClose }) {
   const [afterImage, setAfterImage] = useState(caseData.afterImage || null);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [cardStyle, setCardStyle] = useState(caseData.cardStyle || 'inherit');
+  const [imageCaptions, setImageCaptions] = useState(() => buildInitialCaptionMap(caseData));
+  const [isExportingPoster, setIsExportingPoster] = useState(false);
+  const [isPosterPreviewOpen, setIsPosterPreviewOpen] = useState(false);
 
   const allCategories = [...new Set([...TREATMENT_TYPES, ...getCustomCategories(), ...treatmentTypes])];
 
   const toggleTreatmentType = (type) => {
     setTreatmentTypes((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
+      prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
     );
     setError('');
   };
@@ -2973,7 +3979,12 @@ function EditCaseModal({ caseData, onClose }) {
   const toggleImage = (url) => {
     const isSelected = selectedImages.includes(url);
     if (!isSelected && selectedImages.length >= MAX_CASE_IMAGES) {
-      setError(`Maximum of ${MAX_CASE_IMAGES} images allowed.`);
+      setError(
+        t('cases.maxSelectionError', {
+          max: MAX_CASE_IMAGES,
+          defaultValue: `You can select a maximum of ${MAX_CASE_IMAGES} images per case.`,
+        }),
+      );
       return;
     }
     setError('');
@@ -2982,6 +3993,12 @@ function EditCaseModal({ caseData, onClose }) {
       : [...selectedImages, url];
     setSelectedImages(newSelections);
     if (isSelected) {
+      setImageCaptions((prev) => {
+        if (!(url in prev)) return prev;
+        const nextMap = { ...prev };
+        delete nextMap[url];
+        return nextMap;
+      });
       if (coverImage === url) {
         setCoverImage(newSelections.length > 0 ? newSelections[0] : '');
       }
@@ -2998,6 +4015,12 @@ function EditCaseModal({ caseData, onClose }) {
   const removeImage = (url) => {
     const next = selectedImages.filter((u) => u !== url);
     setSelectedImages(next);
+    setImageCaptions((prev) => {
+      if (!(url in prev)) return prev;
+      const nextMap = { ...prev };
+      delete nextMap[url];
+      return nextMap;
+    });
     if (coverImage === url) {
       setCoverImage(next.length > 0 ? next[0] : '');
     }
@@ -3039,6 +4062,7 @@ function EditCaseModal({ caseData, onClose }) {
       setSelectedImages,
       setCoverImage,
       setError,
+      t,
     });
   };
 
@@ -3055,13 +4079,55 @@ function EditCaseModal({ caseData, onClose }) {
   const nextStep = () => {
     setError('');
     if (step === 1) {
-      if (selectedImages.length === 0) { setError('Select or upload at least one image to proceed.'); return; }
+      if (selectedImages.length === 0) {
+        setError(t('cases.selectImageToProceedError', 'Select or upload at least one image to proceed.'));
+        return;
+      }
       setStep(2);
     } else if (step === 2) {
-      if (!title.trim()) { setError('Title is required to proceed.'); return; }
-      if (treatmentTypes.length === 0) { setError('Select at least one treatment type to proceed.'); return; }
+      if (!title.trim()) {
+        setError(t('cases.titleRequiredProceedError', 'Title is required to proceed.'));
+        return;
+      }
+      if (treatmentTypes.length === 0) {
+        setError(t('cases.selectTreatmentProceedError', 'Select at least one treatment type to proceed.'));
+        return;
+      }
       if (!coverImage && selectedImages.length > 0) setCoverImage(selectedImages[0]);
       setStep(3);
+    }
+  };
+
+  const handleExportPoster = async () => {
+    if (isExportingPoster) return;
+    setIsExportingPoster(true);
+    try {
+      const effectiveStyle = cardStyle && cardStyle !== 'inherit' ? cardStyle : 'classic';
+      const parsedStepLabels = buildStepLabelsArray(selectedImages, imageCaptions);
+
+      await exportCasePoster({
+        caseData: {
+          ...caseData,
+          title,
+          description,
+          treatmentType: treatmentTypes,
+          selectedImages,
+          coverImage,
+          beforeImage,
+          afterImage,
+          stepLabels: parsedStepLabels,
+        },
+        dentistName: user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist',
+        clinicName: clinicName || '',
+        style: effectiveStyle,
+        isArabic,
+      });
+      toast.success(t('public.posterGenerated', 'Social poster exported successfully!'));
+    } catch (err) {
+      console.error('Error generating poster:', err);
+      toast.error(t('public.posterFailed', 'Failed to generate social poster.'));
+    } finally {
+      setIsExportingPoster(false);
     }
   };
 
@@ -3071,33 +4137,46 @@ function EditCaseModal({ caseData, onClose }) {
     setError('');
 
     if (!title.trim()) {
-      setError('Title is required to save changes.');
+      setError(t('cases.titleRequiredSaveError', 'Title is required to save changes.'));
       return;
     }
     if (treatmentTypes.length === 0) {
-      setError('Select at least one treatment type to save changes.');
+      setError(t('cases.selectTreatmentSaveError', 'Select at least one treatment type to save changes.'));
       return;
     }
     if (selectedImages.length === 0) {
-      setError('Select or upload at least one image to save changes.');
+      setError(t('cases.selectImageSaveError', 'Select or upload at least one image to save changes.'));
       return;
     }
     if (selectedImages.length > MAX_CASE_IMAGES) {
-      setError(`Maximum of ${MAX_CASE_IMAGES} images allowed per case.`);
+      setError(
+        t('editor.maxImagesError', {
+          max: MAX_CASE_IMAGES,
+          defaultValue: `Maximum of ${MAX_CASE_IMAGES} images allowed per case.`,
+        }),
+      );
       return;
     }
     if ((beforeImage && !afterImage) || (!beforeImage && afterImage)) {
-      setError('Please select both a Before and After image, or clear the partial selection.');
+      setError(
+        t(
+          'cases.beforeAfterPairError',
+          'Please select both a Before and After image, or clear the partial selection.',
+        ),
+      );
       return;
     }
 
     const resolvedCover = selectedImages.includes(coverImage) ? coverImage : selectedImages[0];
+    const parsedStepLabels = buildStepLabelsArray(selectedImages, imageCaptions);
 
     editCase({
       caseId: caseData._id,
       title: title.trim(),
       description,
       category,
+      cardStyle,
+      stepLabels: parsedStepLabels,
       treatmentType: treatmentTypes,
       selectedImages,
       coverImage: resolvedCover,
@@ -3105,7 +4184,7 @@ function EditCaseModal({ caseData, onClose }) {
       afterImage: afterImage || null,
     }, {
       onSuccess: () => onClose(),
-      onError: (err) => setError(err?.response?.data?.message || 'Failed to update case'),
+      onError: (err) => setError(err?.response?.data?.message || t('cases.updateFailedError', 'Failed to update case')),
     });
   };
 
@@ -3124,15 +4203,23 @@ function EditCaseModal({ caseData, onClose }) {
       >
         <div className="p-4 sm:p-6 border-b border-neutral-light bg-base-100/60 shrink-0">
           <div className="flex items-center justify-between mb-3 sm:mb-4">
-            <h3 className="font-bold text-lg sm:text-xl text-base-content tracking-tight">Edit Case Study</h3>
+            <h3 className="font-bold text-lg sm:text-xl text-base-content tracking-tight">
+              {t('cases.editCaseStudy', 'Edit Case Study')}
+            </h3>
             <button onClick={onClose} className="p-2 rounded-xl border border-neutral-light hover:bg-base-100 transition-colors text-base-content">
               <X size={20} />
             </button>
           </div>
           <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-0.5">
-            <button type="button" onClick={() => setStep(1)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 1 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>1. Photos</button>
-            <button type="button" onClick={() => setStep(2)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 2 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>2. Details</button>
-            <button type="button" onClick={() => setStep(3)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 3 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>3. Preview &amp; Before/After</button>
+            <button type="button" onClick={() => setStep(1)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 1 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>
+              {t('cases.photosStep', '1. Photos')}
+            </button>
+            <button type="button" onClick={() => setStep(2)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 2 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>
+              {t('cases.detailsStep', '2. Details')}
+            </button>
+            <button type="button" onClick={() => setStep(3)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 3 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>
+              {t('cases.previewBeforeAfterStep', '3. Preview & Before/After')}
+            </button>
           </div>
         </div>
 
@@ -3147,8 +4234,19 @@ function EditCaseModal({ caseData, onClose }) {
           {step === 1 && (
             <div className="space-y-4">
               <div className="flex items-center justify-between bg-base-100 p-3 rounded-xl border border-neutral-light">
-                <span className="text-[10px] font-black uppercase text-base-content/60 tracking-widest">Selected: {selectedImages.length} / {MAX_CASE_IMAGES}</span>
-                <span className="text-[9px] font-bold text-primary uppercase tracking-tighter">Limit: {MAX_CASE_IMAGES} Photos</span>
+                <span className="text-[10px] font-black uppercase text-base-content/60 tracking-widest">
+                  {t('cases.selectedCountLabel', {
+                    count: selectedImages.length,
+                    max: MAX_CASE_IMAGES,
+                    defaultValue: `Selected: ${selectedImages.length} / ${MAX_CASE_IMAGES}`,
+                  })}
+                </span>
+                <span className="text-[9px] font-bold text-primary uppercase tracking-tighter">
+                  {t('cases.limitPhotosLabel', {
+                    max: MAX_CASE_IMAGES,
+                    defaultValue: `Limit: ${MAX_CASE_IMAGES} Photos`,
+                  })}
+                </span>
               </div>
 
               <DeviceImageUploadZone
@@ -3160,17 +4258,21 @@ function EditCaseModal({ caseData, onClose }) {
               {selectedImages.length > 0 && (
                 <div className="border border-neutral-light rounded-xl p-3 bg-base-100 space-y-2">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/60">
-                    Selected Photos ({selectedImages.length} / {MAX_CASE_IMAGES})
+                    {t('cases.selectedPhotosCount', {
+                      count: selectedImages.length,
+                      max: MAX_CASE_IMAGES,
+                      defaultValue: `Selected Photos (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                    })}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {selectedImages.map((img, i) => (
                       <div key={img} className="relative w-14 h-14 rounded-lg overflow-hidden border border-primary/40 bg-base-200">
-                        <SafeImage src={img} className="w-full h-full object-cover" alt={`Selected ${i + 1}`} />
+                        <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
                         <button
                           type="button"
                           onClick={() => removeImage(img)}
-                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
-                          title="Remove image"
+                          className="absolute top-0.5 end-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
+                          title={t('cases.removeImage', 'Remove image')}
                         >
                           <X size={10} />
                         </button>
@@ -3181,18 +4283,18 @@ function EditCaseModal({ caseData, onClose }) {
               )}
 
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/60" />
+                <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/60" />
                 <input
                   type="text"
-                  placeholder="Filter gallery..."
+                  placeholder={t('cases.filterGallery', 'Filter gallery...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-2 pl-10 pr-4 text-xs focus:outline-none focus:border-primary"
+                  className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-2 ps-10 pe-4 text-xs focus:outline-none focus:border-primary"
                 />
               </div>
               <div className="space-y-4">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/60">
-                  Or Choose from Session Media Library
+                  {t('cases.chooseFromMediaLibrary', 'Or Choose from Session Media Library')}
                 </p>
                 {isLibraryLoading ? (
                   <MediaLibrarySkeleton />
@@ -3205,7 +4307,7 @@ function EditCaseModal({ caseData, onClose }) {
                           <div key={idx} onClick={() => toggleImage(img)} className={`aspect-square rounded-lg overflow-hidden cursor-pointer relative border-2 ${selectedImages.includes(img) ? 'border-primary' : 'border-transparent'}`}>
                             <SafeImage src={img} className="w-full h-full object-cover" alt="" />
                             {selectedImages.includes(img) && (
-                              <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary text-primary-content flex items-center justify-center">
+                              <div className="absolute top-1 end-1 w-4 h-4 rounded-full bg-primary text-primary-content flex items-center justify-center">
                                 <Check size={10} strokeWidth={4} />
                               </div>
                             )}
@@ -3222,17 +4324,21 @@ function EditCaseModal({ caseData, onClose }) {
           {step === 2 && (
             <div className="space-y-5">
               <div className="space-y-2">
-                <label className="text-sm font-bold text-base-content">Clinical Title *</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.clinicalTitle', 'Clinical Title *')}
+                </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Upper Jaw Reconstruction"
+                  placeholder={t('cases.clinicalTitlePlaceholder', 'e.g. Upper Jaw Reconstruction')}
                   className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-bold text-base-content">Procedure Summary</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.procedureSummary', 'Procedure Summary')}
+                </label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -3242,18 +4348,22 @@ function EditCaseModal({ caseData, onClose }) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-bold text-base-content">Card Highlight Tag (Optional — shown publicly)</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.cardHighlightTag', 'Card Highlight Tag (Optional — shown publicly)')}
+                </label>
                 <input
                   type="text"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="e.g. Smile Makeover, Single Visit, Full Arch"
+                  placeholder={t('cases.cardHighlightPlaceholder', 'e.g. Smile Makeover, Single Visit, Full Arch')}
                   className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
               </div>
 
               <div className="space-y-3">
-                <label className="text-sm font-bold text-base-content">Treatment Type *</label>
+                <label className="text-sm font-bold text-base-content">
+                  {t('cases.treatmentType', 'Treatment Type *')}
+                </label>
 
                 {treatmentTypes.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -3266,7 +4376,7 @@ function EditCaseModal({ caseData, onClose }) {
                         <button
                           type="button"
                           onClick={() => toggleTreatmentType(cat)}
-                          className="hover:text-error transition-colors ml-0.5"
+                          className="hover:text-error transition-colors ms-0.5"
                         >
                           <X size={12} strokeWidth={3} />
                         </button>
@@ -3300,7 +4410,7 @@ function EditCaseModal({ caseData, onClose }) {
                       className="px-4 py-2 rounded-xl text-xs font-bold border border-dashed border-primary/40 text-primary/70 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all flex items-center gap-1"
                     >
                       <Plus size={12} />
-                      Custom
+                      {t('cases.custom', 'Custom')}
                     </button>
                   )}
                 </div>
@@ -3311,7 +4421,7 @@ function EditCaseModal({ caseData, onClose }) {
                       type="text"
                       autoFocus
                       className="flex-1 bg-base-100 text-base-content border border-neutral-light rounded-xl py-2 px-4 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                      placeholder="Type custom category..."
+                      placeholder={t('cases.customPlaceholder', 'Type custom category...')}
                       value={customCatInput}
                       onChange={(e) => setCustomCatInput(e.target.value)}
                       onKeyDown={(e) => {
@@ -3325,7 +4435,7 @@ function EditCaseModal({ caseData, onClose }) {
                       disabled={!customCatInput.trim()}
                       className="px-4 py-2 bg-primary text-primary-content rounded-xl text-xs font-bold disabled:opacity-40 transition-all"
                     >
-                      Add
+                      {t('cases.add', 'Add')}
                     </button>
                     <button
                       type="button"
@@ -3337,6 +4447,27 @@ function EditCaseModal({ caseData, onClose }) {
                   </div>
                 )}
               </div>
+
+              {/* Showcase Card Style Override */}
+              <div className="space-y-2 pt-2 border-t border-neutral-light/60">
+                <label className="text-sm font-bold text-base-content flex items-center justify-between">
+                  <span>{t('editor.cardStyle', 'Card Style')}</span>
+                  <span className="text-[11px] font-normal text-base-content/60">
+                    {t('cases.optionalOverride', 'Optional override')}
+                  </span>
+                </label>
+                <select
+                  value={cardStyle}
+                  onChange={(e) => setCardStyle(e.target.value)}
+                  className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-2.5 px-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                >
+                  <option value="inherit">{t('editor.inheritStyle', 'Inherit Portfolio Style')}</option>
+                  <option value="classic">{t('editor.styleClassic', 'Clinical Classic')}</option>
+                  <option value="surgical-filmstrip">{t('editor.styleFilmstrip', 'Surgical Filmstrip')}</option>
+                  <option value="radiograph-split">{t('editor.styleRadiograph', 'Radiograph Split')}</option>
+                  <option value="clinical-signature">{t('editor.styleSignature', 'Clinical Signature')}</option>
+                </select>
+              </div>
             </div>
           )}
 
@@ -3344,7 +4475,11 @@ function EditCaseModal({ caseData, onClose }) {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-base-content/60 uppercase">
-                  Pick Display Cover &amp; Image Order ({selectedImages.length} / {MAX_CASE_IMAGES})
+                  {t('cases.pickDisplayCoverAndOrder', {
+                    count: selectedImages.length,
+                    max: MAX_CASE_IMAGES,
+                    defaultValue: `Pick Display Cover & Image Order (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                  })}
                 </p>
                 {selectedImages.length < MAX_CASE_IMAGES && (
                   <DeviceImageUploadZone
@@ -3361,47 +4496,47 @@ function EditCaseModal({ caseData, onClose }) {
                 afterImage={afterImage}
                 onClear={() => { setBeforeImage(null); setAfterImage(null); setError(''); }}
               />
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {selectedImages.map((img, idx) => {
                   const isBefore = beforeImage === img;
                   const isAfter = afterImage === img;
                   return (
-                    <div key={img} className={`rounded-xl overflow-hidden border-2 bg-base-100 transition-all ${coverImage === img ? 'border-primary shadow-md' : 'border-neutral-light hover:border-primary/50'}`}>
+                    <div key={img} className={`rounded-xl overflow-hidden border-2 bg-base-100 transition-all flex flex-col ${coverImage === img ? 'border-primary shadow-md' : 'border-neutral-light hover:border-primary/50'}`}>
                       <div onClick={() => setCoverImage(img)} className="cursor-pointer aspect-square overflow-hidden relative">
-                        <SafeImage src={img} className="w-full h-full object-cover" alt={`Selected ${idx + 1}`} />
+                        <SafeImage src={img} className="w-full h-full object-cover" alt={`${idx + 1}`} />
                         {selectedImages.length > 1 && (
-                          <div className="absolute top-1.5 left-1.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                          <div className="absolute top-1.5 start-1.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
                               disabled={idx === 0}
                               onClick={() => moveImage(idx, -1)}
                               className="w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-black/85 disabled:opacity-30 transition-colors"
-                              title="Move Earlier"
+                              title={t('cases.moveEarlier', 'Move Earlier')}
                             >
-                              <ChevronLeft size={13} />
+                              <ChevronLeft size={13} className="rtl:rotate-180" />
                             </button>
                             <button
                               type="button"
                               disabled={idx === selectedImages.length - 1}
                               onClick={() => moveImage(idx, 1)}
                               className="w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-black/85 disabled:opacity-30 transition-colors"
-                              title="Move Later"
+                              title={t('cases.moveLater', 'Move Later')}
                             >
-                              <ChevronRight size={13} />
+                              <ChevronRight size={13} className="rtl:rotate-180" />
                             </button>
                           </div>
                         )}
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); removeImage(img); }}
-                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-error transition-colors"
-                          title="Remove image"
+                          className="absolute top-1.5 end-1.5 w-6 h-6 rounded-md bg-black/65 text-white flex items-center justify-center hover:bg-error transition-colors"
+                          title={t('cases.removeImage', 'Remove image')}
                         >
                           <X size={12} />
                         </button>
                         {coverImage === img && (
-                          <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 bg-primary text-primary-content text-[8px] font-bold rounded uppercase tracking-widest shadow">
-                            Main
+                          <span className="absolute bottom-1.5 end-1.5 px-1.5 py-0.5 bg-primary text-primary-content text-[8px] font-bold rounded uppercase tracking-widest shadow">
+                            {t('cases.mainBadge', 'Main')}
                           </span>
                         )}
                       </div>
@@ -3416,7 +4551,7 @@ function EditCaseModal({ caseData, onClose }) {
                                 : 'bg-base-100 text-base-content/70 border border-neutral-light hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400'
                             }`}
                           >
-                            Before
+                            {t('cases.beforeBtn', 'Before')}
                           </button>
                           <button
                             type="button"
@@ -3427,10 +4562,17 @@ function EditCaseModal({ caseData, onClose }) {
                                 : 'bg-base-100 text-base-content/70 border border-neutral-light hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400'
                             }`}
                           >
-                            After
+                            {t('cases.afterBtn', 'After')}
                           </button>
                         </div>
                       )}
+                      <PhotoCaptionControl
+                        value={imageCaptions[img] || ''}
+                        onChange={(val) =>
+                          setImageCaptions((prev) => ({ ...prev, [img]: val }))
+                        }
+                        t={t}
+                      />
                     </div>
                   );
                 })}
@@ -3439,18 +4581,77 @@ function EditCaseModal({ caseData, onClose }) {
           )}
         </div>
 
-        <div className="p-4 sm:p-6 border-t border-neutral-light bg-base-100/60 flex items-center justify-between gap-2 shrink-0">
-          <button onClick={onClose} className="px-4 sm:px-6 py-2.5 font-bold text-xs text-base-content/60 hover:text-base-content transition-colors">Cancel</button>
+        <div className="p-4 sm:p-6 border-t border-neutral-light bg-base-100/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button onClick={onClose} className="px-3 sm:px-4 py-2 font-bold text-xs text-base-content/60 hover:text-base-content transition-colors">
+              {t('cases.cancel', 'Cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPosterPreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold border border-neutral-light hover:border-primary text-base-content hover:text-primary transition-all cursor-pointer"
+              title={t('editor.livePosterPreview', 'Live Poster Preview')}
+            >
+              <Eye size={13} />
+              <span className="hidden sm:inline">{t('editor.livePosterPreview', 'Live Poster Preview')}</span>
+              <span className="sm:hidden">{t('editor.preview', 'Preview')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPoster}
+              disabled={isExportingPoster}
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold border border-neutral-light hover:border-primary text-base-content hover:text-primary transition-all cursor-pointer disabled:opacity-50"
+              title={t('editor.downloadPoster', 'Download Social Poster (PNG)')}
+            >
+              {isExportingPoster ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <ImageIcon size={13} />
+              )}
+              <span className="hidden sm:inline">{isExportingPoster ? t('editor.generatingPoster', 'Exporting...') : t('editor.downloadPoster', 'Download Poster (PNG)')}</span>
+              <span className="sm:hidden">{t('public.downloadPoster', 'Poster')}</span>
+            </button>
+          </div>
           <div className="flex gap-2 sm:gap-3">
-            {step > 1 && <button onClick={() => setStep(s => s - 1)} className="px-4 sm:px-6 py-2.5 bg-base-100 border border-neutral-light text-base-content rounded-xl font-bold text-xs hover:bg-base-200 transition-colors">Back</button>}
+            {step > 1 && (
+              <button onClick={() => setStep(s => s - 1)} className="px-4 sm:px-6 py-2.5 bg-base-100 border border-neutral-light text-base-content rounded-xl font-bold text-xs hover:bg-base-200 transition-colors">
+                {t('cases.back', 'Back')}
+              </button>
+            )}
             {step < 3 ? (
-              <button onClick={nextStep} disabled={isUploading} className="bg-primary text-primary-content px-6 sm:px-8 py-2.5 rounded-xl font-bold text-xs shadow-lg shadow-primary/20 disabled:opacity-50">Next</button>
+              <button onClick={nextStep} disabled={isUploading} className="bg-primary text-primary-content px-6 sm:px-8 py-2.5 rounded-xl font-bold text-xs shadow-lg shadow-primary/20 disabled:opacity-50">
+                {t('cases.next', 'Next')}
+              </button>
             ) : (
-              <Button onClick={handleSubmit} loading={isPending} disabled={isUploading} className="px-6 sm:px-10">Confirm Edits</Button>
+              <Button onClick={handleSubmit} loading={isPending} disabled={isUploading} className="px-6 sm:px-10">
+                {t('cases.confirmEdits', 'Confirm Edits')}
+              </Button>
             )}
           </div>
         </div>
       </motion.div>
+
+      <CasePosterPreviewModal
+        isOpen={isPosterPreviewOpen}
+        onClose={() => setIsPosterPreviewOpen(false)}
+        caseData={{
+          ...caseData,
+          title: title.trim() || t('cases.untitledCase', 'Clinical Case Study'),
+          description,
+          category,
+          treatmentType: treatmentTypes.length > 0 ? treatmentTypes : ['General'],
+          selectedImages,
+          coverImage: selectedImages.includes(coverImage) ? coverImage : selectedImages[0],
+          beforeImage,
+          afterImage,
+          stepLabels: buildStepLabelsArray(selectedImages, imageCaptions),
+          cardStyle,
+        }}
+        initialStyle={cardStyle && cardStyle !== 'inherit' ? cardStyle : portfolioShowcaseStyle}
+        dentistName={user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist'}
+        clinicName={clinicName}
+        onApplyStyle={(nextStyle) => setCardStyle(nextStyle)}
+      />
     </div>
   );
 }

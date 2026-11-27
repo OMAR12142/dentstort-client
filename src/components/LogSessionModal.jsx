@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Upload, X, AlertCircle, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import Modal from './Modal';
 import { useCreateSession, useUpdateSession } from '../hooks/useSessions';
@@ -32,6 +33,8 @@ export default function LogSessionModal({
   linkedAppointmentId,
   initialClinicId,
 }) {
+  const { t, i18n } = useTranslation(['sessions', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
   const { mutate: createMutate, isPending: createPending } = useCreateSession();
   const { mutate: updateMutate, isPending: updatePending } = useUpdateSession();
   const { data: patientsData } = usePatients({ page: 1, limit: 200 });
@@ -162,11 +165,11 @@ export default function LogSessionModal({
 
     for (const file of selected) {
       if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-        rejectionReasons.push('Only JPG, PNG, and WebP images are allowed.');
+        rejectionReasons.push(t('validation.onlyImagesAllowed'));
         continue;
       }
       if (file.size > MAX_IMAGE_SIZE_BYTES) {
-        rejectionReasons.push('Each image must be 5 MB or smaller.');
+        rejectionReasons.push(t('validation.maxImageSize'));
         continue;
       }
       validFiles.push(file);
@@ -175,7 +178,7 @@ export default function LogSessionModal({
     const uniqueReason = [...new Set(rejectionReasons)].join(' ');
 
     if (validFiles.length === 0) {
-      setErrors((p) => ({ ...p, media: uniqueReason || 'Invalid image selected.' }));
+      setErrors((p) => ({ ...p, media: uniqueReason || t('validation.invalidImage') }));
       return;
     }
 
@@ -184,13 +187,13 @@ export default function LogSessionModal({
       const maxAllowed = 5 - currentTotal;
 
       if (maxAllowed <= 0) {
-        setErrors((p) => ({ ...p, media: 'Already reached 5 images.' }));
+        setErrors((p) => ({ ...p, media: t('validation.maxReached') }));
         return prev;
       }
 
       const toAdd = validFiles.slice(0, maxAllowed);
       if (validFiles.length > maxAllowed) {
-        const limitMsg = `Only added ${maxAllowed} more. Limit is 5 total.`;
+        const limitMsg = t('validation.onlyAddedLimit', { count: maxAllowed });
         setErrors((p) => ({
           ...p,
           media: uniqueReason ? `${uniqueReason} ${limitMsg}` : limitMsg,
@@ -212,11 +215,11 @@ export default function LogSessionModal({
     e.preventDefault();
     const errs = {};
 
-    if (!selectedPatientId) errs.patient_id = 'Please select a patient';
-    if (formData.treatment_categories.length === 0) errs.treatment_category = 'Please select at least one treatment type';
+    if (!selectedPatientId) errs.patient_id = t('validation.selectPatient');
+    if (formData.treatment_categories.length === 0) errs.treatment_category = t('validation.selectCategory');
 
     if (existingMedia.length + files.length > 5) {
-      errs.media = 'Total images cannot exceed 5. Please remove some.';
+      errs.media = t('validation.maxTotalExceeded');
     }
 
     if (Object.keys(errs).length) {
@@ -262,9 +265,9 @@ export default function LogSessionModal({
         {
           onSuccess: (data) => {
             if (data?.conflictWarning) {
-              toast.error('Session updated, but next appointment time was already booked!', { duration: 5000 });
+              toast.error(t('toast.conflictUpdate'), { duration: 5000 });
             } else {
-              toast.success('Session updated successfully');
+              toast.success(t('toast.updated'));
             }
             setFiles([]);
             setErrors({});
@@ -297,9 +300,9 @@ export default function LogSessionModal({
       createMutate(fd, {
         onSuccess: (data) => {
           if (data?.conflictWarning) {
-            toast.error('Session saved, but next appointment time was already booked!', { duration: 5000 });
+            toast.error(t('toast.conflictCreate'), { duration: 5000 });
           } else {
-            toast.success('Session saved successfully');
+            toast.success(t('toast.created'));
           }
           setFiles([]);
           setErrors({});
@@ -310,7 +313,7 @@ export default function LogSessionModal({
     }
   };
 
-  const modalTitle = isEditMode ? 'Edit Session' : 'Add Session';
+  const modalTitle = isEditMode ? t('editTitle') : t('title');
   const errCls = 'border-error focus:border-error focus:ring-error';
 
   return (
@@ -320,11 +323,11 @@ export default function LogSessionModal({
           {/* Patient selector only – clinic comes from patient record */}
           <div className="md:col-span-2">
             <label className="label text-sm font-semibold text-base-content/80">
-              Patient <span className="text-error">*</span>
+              {t('form.patient')} <span className="text-error">*</span>
             </label>
             <input
               type="text"
-              placeholder="Search patient…"
+              placeholder={t('form.searchPatient')}
               className="input input-bordered w-full rounded-lg mb-1 focus:border-primary focus:ring-1 focus:ring-primary transition-all"
               value={patientSearch}
               onChange={(e) => {
@@ -343,7 +346,7 @@ export default function LogSessionModal({
               }}
               disabled={isEditMode}
             >
-              <option value="" disabled>Choose patient</option>
+              <option value="" disabled>{t('form.choosePatient')}</option>
               {filteredPatients.map((p) => (
                 <option key={p._id} value={p._id}>
                   {p.name}
@@ -365,7 +368,7 @@ export default function LogSessionModal({
 
         {/* Date */}
         <div>
-          <label className="label text-sm font-semibold text-base-content/80">Date</label>
+          <label className="label text-sm font-semibold text-base-content/80">{t('form.date')}</label>
           <input
             name="date"
             type="date"
@@ -378,7 +381,7 @@ export default function LogSessionModal({
         {/* Treatment Category - Multi-Tag Picker */}
         <div>
           <label className="label text-sm font-semibold text-base-content/80">
-            Treatment Type <span className="text-error">*</span>
+            {t('form.treatmentCategory')} <span className="text-error">*</span>
           </label>
 
           {/* Selected tags */}
@@ -389,11 +392,11 @@ export default function LogSessionModal({
                   key={cat}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-primary/10 text-primary border border-primary/20"
                 >
-                  {cat}
+                  {t(`defaultCategories.${cat}`, cat)}
                   <button
                     type="button"
                     onClick={() => toggleCategory(cat)}
-                    className="hover:text-error transition-colors ml-0.5"
+                    className="hover:text-error transition-colors ms-0.5"
                   >
                     <X size={12} strokeWidth={3} />
                   </button>
@@ -416,7 +419,7 @@ export default function LogSessionModal({
                     : 'bg-base-100 text-base-content/70 border-neutral-light hover:border-primary hover:text-primary'
                     }`}
                 >
-                  {cat}
+                  {t(`defaultCategories.${cat}`, cat)}
                 </button>
               );
             })}
@@ -429,7 +432,7 @@ export default function LogSessionModal({
                 className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-dashed border-primary/40 text-primary/70 hover:border-primary hover:text-primary hover:bg-primary/5 transition-all flex items-center gap-1 cursor-pointer"
               >
                 <Plus size={12} />
-                Custom
+                {t('form.custom')}
               </button>
             )}
           </div>
@@ -441,7 +444,7 @@ export default function LogSessionModal({
                 type="text"
                 autoFocus
                 className="input input-sm input-bordered flex-1 rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-                placeholder="Type custom category (e.g. Insurance)..."
+                placeholder={t('form.customPlaceholder')}
                 value={customCatInput}
                 onChange={(e) => setCustomCatInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -455,7 +458,7 @@ export default function LogSessionModal({
                 disabled={!customCatInput.trim()}
                 className="btn btn-sm bg-primary text-white border-0 rounded-lg px-4"
               >
-                Add
+                {t('form.addBtn')}
               </button>
               <button
                 type="button"
@@ -477,12 +480,12 @@ export default function LogSessionModal({
 
         {/* Treatment Details */}
         <div>
-          <label className="label text-sm font-semibold text-base-content/80">Treatment Details</label>
+          <label className="label text-sm font-semibold text-base-content/80">{t('form.treatmentDetails')}</label>
           <textarea
             name="treatment_details"
             rows={3}
             className="textarea textarea-bordered w-full rounded-lg resize-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-            placeholder="Root canal on upper left molar…"
+            placeholder={t('form.exampleDetails')}
             value={formData.treatment_details}
             onChange={(e) => handleFormChange('treatment_details', e.target.value)}
           />
@@ -492,7 +495,7 @@ export default function LogSessionModal({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label text-sm font-semibold text-base-content/80">
-              Total Cost
+              {t('form.totalCost')}
             </label>
             <input
               name="total_cost"
@@ -511,7 +514,7 @@ export default function LogSessionModal({
             )}
           </div>
           <div>
-            <label className="label text-sm font-semibold text-base-content/80">Amount Paid</label>
+            <label className="label text-sm font-semibold text-base-content/80">{t('form.amountPaid')}</label>
             <input
               name="amount_paid"
               type="number"
@@ -526,7 +529,7 @@ export default function LogSessionModal({
 
         {/* Next Appointment */}
         <div>
-          <label className="label text-sm font-semibold text-base-content/80">Next Appointment</label>
+          <label className="label text-sm font-semibold text-base-content/80">{t('form.nextAppointment')}</label>
           <input
             name="next_appointment"
             type="datetime-local"
@@ -539,16 +542,16 @@ export default function LogSessionModal({
         {/* File Upload */}
         <div>
           <label className="label text-sm font-semibold text-base-content/80">
-            Upload Media
-            <span className="text-xs text-base-content/50 ml-1">
-              ({5 - existingMedia.length - files.length} slots remaining)
+            {t('form.uploadImages')}
+            <span className="text-xs text-base-content/50 ms-1">
+              {t('form.slotsRemaining', { count: 5 - existingMedia.length - files.length })}
             </span>
           </label>
           <label className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-4 sm:p-6 cursor-pointer transition-colors ${errors.media ? 'border-error bg-error/5' : 'border-neutral-light hover:border-primary hover:bg-primary/5'
             }`}>
             <Upload size={28} className={`${errors.media ? 'text-error' : 'text-base-content/50'} mb-2`} />
             <span className={`text-sm ${errors.media ? 'text-error font-medium' : 'text-base-content/70'}`}>
-              {errors.media ? errors.media : isEditMode ? 'Click to add more media' : 'Click to upload X-rays or photos'}
+              {errors.media ? errors.media : isEditMode ? t('form.clickAddMoreMedia') : t('form.clickUploadMedia')}
             </span>
             <input
               type="file"
@@ -562,8 +565,8 @@ export default function LogSessionModal({
           {/* Existing Media */}
           {isEditMode && existingMedia.length > 0 && (
             <div className="mt-4">
-              <span className="text-[10px] uppercase font-bold text-base-content/40 mb-2 block tracking-wider">
-                Current Media
+              <span className={`text-[10px] font-bold text-base-content/40 mb-2 block ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+                {t('form.currentMedia')}
               </span>
               <div className="flex gap-2 flex-wrap">
                 {existingMedia.map((url, i) => (
@@ -580,7 +583,7 @@ export default function LogSessionModal({
                       type="button"
                       onClick={() => removeExistingMedia(i)}
                       className="absolute inset-0 bg-red-500/80 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
-                      title="Remove from session"
+                      title={t('form.removeFromSession')}
                     >
                       <X size={20} className="text-white" />
                     </button>
@@ -593,8 +596,8 @@ export default function LogSessionModal({
           {/* New Uploads Preview */}
           {files.length > 0 && (
             <div className="mt-4">
-              <span className="text-[10px] uppercase font-bold text-primary mb-2 block tracking-wider">
-                New Media to Upload
+              <span className={`text-[10px] font-bold text-primary mb-2 block ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+                {t('form.newMediaToUpload')}
               </span>
               <div className="flex gap-2 flex-wrap">
                 {files.map((f, i) => (
@@ -614,7 +617,7 @@ export default function LogSessionModal({
                     >
                       <X size={16} className="text-white" />
                     </button>
-                    <div className="absolute top-0 right-0 p-1">
+                    <div className="absolute top-0 end-0 p-1">
                       <div className="w-2 h-2 bg-primary rounded-full shadow-lg" />
                     </div>
                   </div>
@@ -630,11 +633,11 @@ export default function LogSessionModal({
           className="btn w-full sm:w-auto rounded-lg text-white border-0 bg-primary"
         >
           {isPending ? (
-            'Saving...'
+            t('form.submitting')
           ) : isEditMode ? (
-            'Update Session'
+            t('form.update')
           ) : (
-            'Save Session'
+            t('form.submit')
           )}
         </button>
       </form>
@@ -643,13 +646,13 @@ export default function LogSessionModal({
       <Modal
         open={zeroConfirmOpen}
         onClose={() => setZeroConfirmOpen(false)}
-        title="Confirm Session Financials"
+        title={t('confirmZero.title')}
         size="sm"
       >
         <div className="space-y-4">
           <div className="flex items-start gap-3 text-warning">
             <AlertCircle size={24} className="shrink-0 mt-0.5" />
-            <p className="font-medium text-base-content">Are you sure you want the Total Cost and Amount Paid to be 0?</p>
+            <p className="font-medium text-base-content">{t('confirmZero.message')}</p>
           </div>
           <div className="flex justify-end gap-3 pt-4 border-t border-neutral-light/50">
             <button
@@ -657,7 +660,7 @@ export default function LogSessionModal({
               className="btn btn-ghost"
               onClick={() => setZeroConfirmOpen(false)}
             >
-              Cancel
+              {t('common:actions.cancel')}
             </button>
             <button
               type="button"
@@ -665,7 +668,7 @@ export default function LogSessionModal({
               onClick={executeSubmit}
               disabled={isPending}
             >
-              {isPending ? <span className="loading loading-spinner loading-sm" /> : 'Yes, Save Session'}
+              {isPending ? <span className="loading loading-spinner loading-sm" /> : t('confirmZero.yesSave')}
             </button>
           </div>
         </div>

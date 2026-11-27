@@ -1,14 +1,17 @@
+import { useTranslation } from 'react-i18next';
+
 /**
  * PortfolioEditorSkeleton — Layout-matched loading skeleton for PortfolioEditorPage
  * (header bar, tab bar, identity shortcut, cover customizer & form fields grid).
  * Also exports MediaLibrarySkeleton for AddCaseModal / EditCaseModal media grids.
  */
 export default function PortfolioEditorSkeleton() {
+  const { t } = useTranslation('portfolio');
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading portfolio editor..."
+      aria-label={t('editor.loadingEditor', 'Loading portfolio editor...')}
       className="space-y-5 sm:space-y-6 animate-pulse"
     >
       {/* 1. Identity Dashboard Header Bar Skeleton */}
@@ -113,11 +116,12 @@ export default function PortfolioEditorSkeleton() {
  * while useMediaLibrary() is loading session media.
  */
 export function MediaLibrarySkeleton() {
+  const { t } = useTranslation('portfolio');
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading media library..."
+      aria-label={t('editor.loadingMediaLibrary', 'Loading media library...')}
       className="space-y-3 animate-pulse"
     >
       {[1, 2].map((group) => (

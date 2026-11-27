@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   Search,
   Plus,
@@ -47,7 +48,29 @@ const getStatusColor = (status) => {
   }
 };
 
+const STATUS_TABS = [
+  { value: 'All Patients', labelKey: 'status.allPatients' },
+  { value: 'Active', labelKey: 'status.active' },
+  { value: 'On-Hold', labelKey: 'status.onHold' },
+  { value: 'Completed', labelKey: 'status.completed' },
+  { value: 'Dropped', labelKey: 'status.dropped' },
+];
+
 export default function PatientsPage() {
+  const { t, i18n } = useTranslation(['patients', 'common']);
+  const isRtl = i18n.language?.startsWith('ar');
+  const dateLocale = isRtl ? 'ar-EG' : 'en-US';
+
+  const translateStatus = (status) => {
+    switch (status) {
+      case 'Completed': return t('status.completed');
+      case 'On-Hold': return t('status.onHold');
+      case 'Dropped': return t('status.dropped');
+      case 'Active':
+      default: return t('status.active');
+    }
+  };
+
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -121,7 +144,7 @@ export default function PatientsPage() {
   const handleDeletePatient = (e, patient) => {
     e.preventDefault();
     e.stopPropagation();
-    if (window.confirm(`Are you sure you want to delete patient "${patient.name}"? This action cannot be undone.`)) {
+    if (window.confirm(t('deleteConfirm', { name: patient.name }))) {
       deletePatient(patient._id);
     }
   };
@@ -141,9 +164,9 @@ export default function PatientsPage() {
     <div className="flex flex-col gap-6 w-full overflow-x-hidden pb-4">
       {/* Header */}
       <PageHeader
-        title="Patients"
-        subtitle="Manage and track all your patient records"
-        badgeText={`Total Patients: ${stats.total}`}
+        title={t('title')}
+        subtitle={t('subtitle')}
+        badgeText={t('totalPatientsBadge', { count: stats.total })}
       />
 
       {/* Toolbar */}
@@ -152,7 +175,7 @@ export default function PatientsPage() {
         <label className="input input-bordered rounded-lg flex items-center gap-2 bg-base-200 w-full border-neutral-light">
           <Search size={16} className="text-base-content/50 shrink-0" />
           <input
-            placeholder="Search by name, phone, address, job, insurance…"
+            placeholder={t('searchPlaceholder')}
             className="grow w-full min-w-0"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -168,10 +191,10 @@ export default function PatientsPage() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 p-4 bg-base-200 rounded-xl border border-neutral-light">
           <div className="flex items-center gap-1.5 text-base-content/60 shrink-0 self-center sm:self-end sm:pb-2">
             <CalendarDays size={16} />
-            <span className="text-xs font-semibold">Date</span>
+            <span className="text-xs font-semibold">{t('filters.date')}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <label className="text-xs font-semibold text-base-content/60 mb-1 block">From</label>
+            <label className="text-xs font-semibold text-base-content/60 mb-1 block">{t('filters.from')}</label>
             <input
               type="date"
               value={dateFrom}
@@ -180,7 +203,7 @@ export default function PatientsPage() {
             />
           </div>
           <div className="flex-1 min-w-0">
-            <label className="text-xs font-semibold text-base-content/60 mb-1 block">To</label>
+            <label className="text-xs font-semibold text-base-content/60 mb-1 block">{t('filters.to')}</label>
             <input
               type="date"
               value={dateTo}
@@ -195,7 +218,7 @@ export default function PatientsPage() {
               className="btn btn-sm btn-ghost text-error rounded-lg gap-1 shrink-0"
             >
               <X size={14} />
-              Clear
+              {t('common:actions.clear')}
             </button>
           )}
         </div>
@@ -204,16 +227,16 @@ export default function PatientsPage() {
           <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
             {/* Clinic filter dropdown */}
             <div className="relative flex items-center w-full sm:w-auto min-w-[160px]">
-              <div className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none transition-colors ${clinicFilter ? 'text-primary' : 'text-base-content/40'}`}>
+              <div className={`absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none transition-colors ${clinicFilter ? 'text-primary' : 'text-base-content/40'}`}>
                 <Building2 size={16} />
               </div>
               <select
                 value={clinicFilter}
                 onChange={(e) => setClinicFilter(e.target.value)}
-                className={`select select-sm h-10 select-bordered rounded-xl bg-base-100/50 hover:bg-base-200/50 border-neutral-light/50 pl-10 pr-8 w-full font-semibold focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all shadow-sm appearance-none cursor-pointer ${clinicFilter ? 'border-primary text-primary bg-primary/5' : 'text-base-content/70'
+                className={`select select-sm h-10 select-bordered rounded-xl bg-base-100/50 hover:bg-base-200/50 border-neutral-light/50 ps-10 pe-8 w-full font-semibold focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all shadow-sm appearance-none cursor-pointer ${clinicFilter ? 'border-primary text-primary bg-primary/5' : 'text-base-content/70'
                   }`}
               >
-                <option value="">All Clinics</option>
+                <option value="">{t('filters.allClinics')}</option>
                 {clinics.map((c) => (
                   <option key={c._id} value={c._id}>{c.name}</option>
                 ))}
@@ -222,17 +245,17 @@ export default function PatientsPage() {
 
             {/* Sort filter */}
             <div className="relative flex items-center w-full sm:w-auto min-w-[190px]">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-base-content/40">
+              <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none text-base-content/40">
                 <ArrowUpDown size={16} />
               </div>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="select select-sm h-10 select-bordered rounded-xl bg-base-100/50 hover:bg-base-200/50 border-neutral-light/50 pl-10 pr-8 w-full font-semibold focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all shadow-sm appearance-none cursor-pointer text-base-content/70"
+                className="select select-sm h-10 select-bordered rounded-xl bg-base-100/50 hover:bg-base-200/50 border-neutral-light/50 ps-10 pe-8 w-full font-semibold focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all shadow-sm appearance-none cursor-pointer text-base-content/70"
               >
-                <option value="newest">Sort: Newest First</option>
-                <option value="name">Sort: Name (A-Z)</option>
-                <option value="age">Sort: Age (Low to High)</option>
+                <option value="newest">{t('sort.newest')}</option>
+                <option value="name">{t('sort.name')}</option>
+                <option value="age">{t('sort.age')}</option>
               </select>
             </div>
           </div>
@@ -243,7 +266,7 @@ export default function PatientsPage() {
                 onClick={() => setViewMode('table')}
                 className={`btn btn-sm join-item border-none ${viewMode === 'table' ? 'bg-base-100 shadow-sm text-primary' : 'btn-ghost text-secondary hover:bg-transparent'
                   }`}
-                title="Table view"
+                title={t('actions.tableView')}
               >
                 <List size={16} />
               </button>
@@ -251,7 +274,7 @@ export default function PatientsPage() {
                 onClick={() => setViewMode('card')}
                 className={`btn btn-sm join-item border-none ${viewMode === 'card' ? 'bg-base-100 shadow-sm text-primary' : 'btn-ghost text-secondary hover:bg-transparent'
                   }`}
-                title="Card view"
+                title={t('actions.cardView')}
               >
                 <Grid3x3 size={16} />
               </button>
@@ -263,14 +286,14 @@ export default function PatientsPage() {
                 className="btn bg-base-100 text-base-content border-neutral-light/50 hover:bg-base-200 gap-2 rounded-lg px-4 shadow-sm font-semibold flex-1 sm:flex-none"
               >
                 <FileText size={18} />
-                <span className="hidden sm:inline">Import</span>
+                <span className="hidden sm:inline">{t('actions.import')}</span>
               </button>
               <button
                 onClick={() => setShowAdd(true)}
                 className="btn btn-primary text-white border-0 gap-2 rounded-lg px-6 flex-1 sm:flex-none shadow-sm font-semibold"
               >
                 <Plus size={20} />
-                <span>Add Patient</span>
+                <span>{t('actions.addPatient')}</span>
               </button>
             </div>
           </div>
@@ -279,16 +302,16 @@ export default function PatientsPage() {
 
       {/* Smart Filtering Tabs - بدون تمرير أفقي، الأزرار تلف للداخل */}
       <div className="flex flex-wrap items-center gap-2 pb-2 mb-2 border-b border-neutral-light">
-        {['All Patients', 'Active', 'On-Hold', 'Completed', 'Dropped'].map((tab) => (
+        {STATUS_TABS.map((tab) => (
           <button
-            key={tab}
-            onClick={() => setStatusFilter(tab)}
-            className={`px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-all ${statusFilter === tab
+            key={tab.value}
+            onClick={() => setStatusFilter(tab.value)}
+            className={`px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-all ${statusFilter === tab.value
               ? 'border-primary text-primary font-semibold'
               : 'border-transparent text-secondary hover:bg-base-200'
               }`}
           >
-            {tab}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
@@ -297,13 +320,13 @@ export default function PatientsPage() {
       {filtered.length === 0 ? (
         <Card className="text-center py-12 w-full">
           <AlertCircle size={48} className="mx-auto mb-4 text-base-content/30" />
-          <p className="text-lg font-medium text-base-content mb-2">No patients found</p>
+          <p className="text-lg font-medium text-base-content mb-2">{t('noPatients')}</p>
           <p className="text-sm text-base-content/60 mb-6">
-            {search ? 'Try adjusting your search' : 'Start by adding your first patient'}
+            {search ? t('tryAdjustingSearch') : t('noPatientsDesc')}
           </p>
           {!search && (
             <button onClick={() => setShowAdd(true)} className="btn btn-sm rounded-lg text-white border-0 bg-primary">
-              <Plus size={16} /> Add Patient
+              <Plus size={16} /> {t('actions.addPatient')}
             </button>
           )}
         </Card>
@@ -313,13 +336,13 @@ export default function PatientsPage() {
             <Card className="!p-0">
               <table className="table w-full table-sm">
                 <thead>
-                  <tr className="text-xs text-base-content/70 uppercase tracking-wider">
-                    <th className="font-semibold px-4 py-3">Name</th>
-                    <th className="font-semibold px-4 py-3">Age</th>
-                    <th className="font-semibold px-4 py-3">Phone</th>
-                    <th className="font-semibold px-4 py-3">Medical History & Drugs</th>
-                    <th className="font-semibold px-4 py-3">Added On</th>
-                    <th className="font-semibold text-center px-4 py-3 w-20">Action</th>
+                  <tr className={`text-xs text-base-content/70 ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+                    <th className="font-semibold px-4 py-3">{t('table.patientName')}</th>
+                    <th className="font-semibold px-4 py-3">{t('table.age')}</th>
+                    <th className="font-semibold px-4 py-3">{t('table.phone')}</th>
+                    <th className="font-semibold px-4 py-3">{t('fields.medicalHistory')}</th>
+                    <th className="font-semibold px-4 py-3">{t('table.addedOn')}</th>
+                    <th className="font-semibold text-center px-4 py-3 w-20">{t('table.action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -337,12 +360,12 @@ export default function PatientsPage() {
                             {p.name}
                           </Link>
                           <span className={`px-2 py-0.5 text-[10px] font-semibold rounded-full whitespace-nowrap shrink-0 ${getStatusColor(p.status)}`}>
-                            {p.status || 'Active'}
+                            {translateStatus(p.status)}
                           </span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-base-content/70">
-                        {p.dateOfBirth || p.age != null ? `${p.dateOfBirth ? calculateAge(p.dateOfBirth) : p.age} yrs` : '—'}
+                        {p.dateOfBirth || p.age != null ? `${p.dateOfBirth ? calculateAge(p.dateOfBirth) : p.age} ${t('yrs')}` : '—'}
                       </td>
                       <td className="px-4 py-3 text-base-content/70 text-sm">
                         {p.phone || p.phone2 ? (
@@ -357,7 +380,7 @@ export default function PatientsPage() {
                           {(p.medical_history || []).length > 0 ? (
                             (p.medical_history || []).slice(0, 2).map((h) => <Badge key={h} label={h} size="sm" />)
                           ) : (
-                            <span className="text-xs text-base-content/50">No history</span>
+                            <span className="text-xs text-base-content/50">{t('table.noHistory')}</span>
                           )}
                           {(p.medical_history || []).length > 2 && (
                             <span className="text-xs bg-base-100 px-2 py-0.5 rounded-full text-base-content/60">
@@ -367,7 +390,7 @@ export default function PatientsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-base-content/60 text-xs whitespace-nowrap">
-                        {p.createdAt ? new Date(p.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                        {p.createdAt ? new Date(p.createdAt).toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
@@ -377,7 +400,7 @@ export default function PatientsPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-1.5 text-base-content/40 hover:text-[#25D366] hover:bg-[#25D366]/10 rounded-lg transition-all duration-200"
-                              title="Chat on WhatsApp"
+                              title={t('actions.chatOnWhatsapp')}
                             >
                               <WhatsAppIcon size={18} />
                             </a>
@@ -385,7 +408,7 @@ export default function PatientsPage() {
                           <button
                             onClick={(e) => { e.stopPropagation(); setEditingPatient(p); }}
                             className="p-1.5 text-base-content/40 hover:text-primary hover:bg-primary/10 rounded-lg transition-all duration-200"
-                            title="Edit Patient"
+                            title={t('actions.editPatient')}
                           >
                             <Pencil size={16} />
                           </button>
@@ -393,18 +416,18 @@ export default function PatientsPage() {
                             onClick={(e) => handleDeletePatient(e, p)}
                             disabled={isDeleting}
                             className="p-1.5 text-base-content/40 hover:text-error hover:bg-error/10 rounded-lg transition-all duration-200"
-                            title="Delete Patient"
+                            title={t('actions.deletePatient')}
                           >
                             <Trash2 size={16} />
                           </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); setViewingPatient(p); }}
                             className="p-1.5 text-base-content/40 hover:text-sky-500 hover:bg-sky-500/10 rounded-lg transition-all duration-200"
-                            title="Quick Info"
+                            title={t('actions.quickInfo')}
                           >
                             <Info size={16} />
                           </button>
-                          <Link to={`/patients/${p._id}`} className="btn btn-xs btn-ghost rounded-lg">Profile</Link>
+                          <Link to={`/patients/${p._id}`} className="btn btn-xs btn-ghost rounded-lg">{t('actions.profile')}</Link>
                         </div>
                       </td>
                     </motion.tr>
@@ -436,21 +459,21 @@ export default function PatientsPage() {
                         <Link to={`/patients/${p._id}`} className="block group-hover:text-primary transition-colors min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1.5 min-w-0">
                             <h3 className="font-bold text-lg text-base-content tracking-tight leading-tight break-words min-w-0 flex-1">{p.name}</h3>
-                            <span className={`px-2 py-0.5 text-[9px] uppercase font-black rounded-md whitespace-nowrap shrink-0 tracking-wider ring-1 ring-inset ring-current/20 ${getStatusColor(p.status)}`}>
-                              {p.status || 'Active'}
+                            <span className={`px-2 py-0.5 text-[9px] font-black rounded-md whitespace-nowrap shrink-0 ring-1 ring-inset ring-current/20 ${isRtl ? '' : 'uppercase tracking-wider'} ${getStatusColor(p.status)}`}>
+                              {translateStatus(p.status)}
                             </span>
                           </div>
                         </Link>
                         <div className="flex flex-col gap-1.5 mt-2">
                           <div className="flex items-center gap-1.5 text-xs text-base-content/50 group-hover:text-base-content/70 transition-colors">
                             <Phone size={12} className="shrink-0" />
-                            <span className="font-semibold">{p.phone || 'No phone'}</span>
+                            <span className="font-semibold">{p.phone || t('noPhone')}</span>
                             {p.phone2 && <span className="opacity-50 text-[10px]">• {p.phone2}</span>}
                           </div>
                           {p.createdAt && (
                             <div className="flex items-center gap-1.5 text-xs text-base-content/40 transition-colors">
                               <Clock size={12} className="shrink-0" />
-                              <span>Joined {new Date(p.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                              <span>{t('joinedOn', { date: new Date(p.createdAt).toLocaleDateString(dateLocale, { year: 'numeric', month: 'short', day: 'numeric' }) })}</span>
                             </div>
                           )}
                         </div>
@@ -461,16 +484,16 @@ export default function PatientsPage() {
                     <div className="grid grid-cols-2 gap-3 mb-5 p-3 rounded-xl bg-base-100/40 border border-neutral-light/20">
                       <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-success/10 shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-success/20 transition-all hover:scale-[1.02]">
                         <Calendar className="text-success mb-1" size={16} />
-                        <p className="text-[9px] text-success/70 uppercase tracking-widest font-black">Age</p>
+                        <p className={`text-[9px] text-success/70 font-black ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('details.age')}</p>
                         <p className="font-black text-[15px] sm:text-sm text-success tracking-tight mt-0.5">
-                          {p.dateOfBirth || p.age != null ? `${p.dateOfBirth ? calculateAge(p.dateOfBirth) : p.age}` : '--'} <span className="text-[9px] font-bold opacity-60 uppercase tracking-wide">Yrs</span>
+                          {p.dateOfBirth || p.age != null ? `${p.dateOfBirth ? calculateAge(p.dateOfBirth) : p.age}` : '--'} <span className={`text-[9px] font-bold opacity-60 ${isRtl ? '' : 'uppercase tracking-wide'}`}>{t('yrs')}</span>
                         </p>
                       </div>
 
                       {p.clinic_id?.name ? (
                         <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-primary/5 dark:bg-primary/10 shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-primary/10 dark:border-primary/20 transition-all hover:scale-[1.02]">
                           <Building2 className="text-primary mb-1" size={16} />
-                          <p className="text-[9px] text-primary/70 uppercase tracking-widest font-black">Clinic</p>
+                          <p className={`text-[9px] text-primary/70 font-black ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('details.clinic')}</p>
                           <p className="font-black text-[15px] sm:text-sm text-primary text-center truncate w-full px-1 tracking-tight mt-0.5">
                             {p.clinic_id.name}
                           </p>
@@ -478,30 +501,11 @@ export default function PatientsPage() {
                       ) : (
                         <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-base-100/60 shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-neutral-light/20 transition-all hover:scale-[1.02]">
                           <Building2 className="text-base-content/30 mb-1" size={16} />
-                          <p className="text-[9px] text-base-content/40 uppercase tracking-widest font-black">Clinic</p>
+                          <p className={`text-[9px] text-base-content/40 font-black ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('details.clinic')}</p>
                           <p className="font-black text-[15px] sm:text-sm text-base-content/40 tracking-tight mt-0.5">--</p>
                         </div>
                       )}
                     </div>
-
-                    {/* Medical History Section */}
-                    {/* {p.medical_history?.length > 0 && (
-                      <div className="mb-6">
-                        <p className="text-[10px] uppercase font-bold text-base-content/40 mb-2 tracking-widest">Medical History</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {p.medical_history.slice(0, 3).map((h) => (
-                            <span key={h} className="px-2 py-0.5 text-[10px] font-bold rounded-lg bg-base-200 text-base-content/70 border border-neutral-light/50">
-                               {h}
-                            </span>
-                          ))}
-                          {p.medical_history.length > 3 && (
-                            <span className="text-[10px] font-bold text-primary/60 bg-primary/5 px-2 py-0.5 rounded-lg border border-primary/10">
-                              +{p.medical_history.length - 3}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )} */}
 
                     {/* Actions Row */}
                     <div className="flex gap-2 w-full mt-auto">
@@ -511,7 +515,7 @@ export default function PatientsPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           className="w-10 h-10 flex items-center justify-center rounded-xl bg-base-200/50 hover:bg-[#25D366]/10 text-base-content/40 hover:text-[#25D366] border border-neutral-light/50 hover:border-[#25D366]/30 transition-all active:scale-90"
-                          title="WhatsApp"
+                          title={t('actions.chatOnWhatsapp')}
                         >
                           <WhatsAppIcon size={18} />
                         </a>
@@ -519,14 +523,14 @@ export default function PatientsPage() {
                       <button
                         onClick={() => setViewingPatient(p)}
                         className="w-10 h-10 flex items-center justify-center rounded-xl bg-base-200/50 hover:bg-sky-500/10 text-base-content/40 hover:text-sky-500 border border-neutral-light/50 hover:border-sky-500/30 transition-all active:scale-90"
-                        title="Quick View"
+                        title={t('actions.quickView')}
                       >
                         <Info size={18} />
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); setEditingPatient(p); }}
                         className="w-10 h-10 flex items-center justify-center rounded-xl bg-base-200/50 hover:bg-primary/10 text-base-content/40 hover:text-primary border border-neutral-light/50 hover:border-primary/30 transition-all active:scale-90"
-                        title="Edit Details"
+                        title={t('actions.editDetails')}
                       >
                         <Pencil size={18} />
                       </button>
@@ -534,7 +538,7 @@ export default function PatientsPage() {
                         onClick={(e) => handleDeletePatient(e, p)}
                         disabled={isDeleting}
                         className="w-10 h-10 flex items-center justify-center rounded-xl bg-base-200/50 hover:bg-error/10 text-base-content/40 hover:text-error border border-neutral-light/50 hover:border-error/30 transition-all active:scale-90"
-                        title="Delete Patient"
+                        title={t('actions.deletePatient')}
                       >
                         <Trash2 size={18} />
                       </button>
@@ -543,7 +547,7 @@ export default function PatientsPage() {
                         className="flex-1 h-10 flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-focus text-white font-bold text-xs transition-all active:scale-95 px-3"
                       >
                         <FileText size={16} />
-                        <span>Profile</span>
+                        <span>{t('actions.profile')}</span>
                       </Link>
                     </div>
                   </div>
@@ -562,7 +566,7 @@ export default function PatientsPage() {
             disabled={page === 1}
             className="btn btn-sm btn-ghost rounded-lg"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={16} className="rtl:rotate-180" />
           </button>
 
           <div className="flex flex-wrap gap-1 justify-center">
@@ -585,11 +589,11 @@ export default function PatientsPage() {
             disabled={page === totalPages}
             className="btn btn-sm btn-ghost rounded-lg"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={16} className="rtl:rotate-180" />
           </button>
 
           <span className="text-xs text-base-content/60 whitespace-nowrap">
-            Page {page} of {totalPages}
+            {t('pageOf', { page, total: totalPages })}
           </span>
         </div>
       )}
@@ -621,7 +625,7 @@ export default function PatientsPage() {
       <MobileFAB 
         icon={Plus} 
         onClick={() => setShowAdd(true)} 
-        label="Add Patient" 
+        label={t('actions.addPatient')} 
         colorClass="bg-primary text-white shadow-primary/20"
       />
     </div>

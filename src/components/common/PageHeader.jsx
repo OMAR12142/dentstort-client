@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 
 export default function PageHeader({ 
   title, 
@@ -8,6 +9,9 @@ export default function PageHeader({
   actionComponent, 
   badgeText 
 }) {
+  const { i18n } = useTranslation();
+  const isRtl = i18n.dir() === 'rtl';
+
   return (
     <div className="relative mb-6 sm:mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-4 border-b border-neutral-light/40">
       <div className="space-y-1.5">
@@ -15,7 +19,7 @@ export default function PageHeader({
           <motion.div 
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-block px-2.5 py-0.5 bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-widest rounded-md mb-1"
+            className={`inline-block px-2.5 py-0.5 bg-primary/10 text-primary text-[10px] font-bold rounded-md mb-1 ${isRtl ? '' : 'uppercase tracking-widest'}`}
           >
             {badgeText}
           </motion.div>
@@ -34,7 +38,7 @@ export default function PageHeader({
         </div>
         
         {subtitle && (
-          <div className="text-base-content/60 text-sm font-medium ml-1 lg:ml-4 flex items-center gap-2 max-w-2xl">
+          <div className="text-base-content/60 text-sm font-medium ms-1 lg:ms-4 flex items-center gap-2 max-w-2xl">
             {subtitle}
           </div>
         )}
