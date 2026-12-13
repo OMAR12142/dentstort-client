@@ -15,7 +15,8 @@ export default function BeforeAfterSlider({
   altPrefix = '',
   theme = null,
 }) {
-  const { t } = useTranslation('portfolio');
+  const { t, i18n } = useTranslation('portfolio');
+  const isArabic = i18n.language?.startsWith('ar');
   const resolvedBeforeLabel = beforeLabel || t('public.beforeBadge', 'Before');
   const resolvedAfterLabel = afterLabel || t('public.afterBadge', 'After');
   const resolvedAltPrefix = altPrefix || t('public.clinicalCaseFallback', 'Clinical Case');
@@ -91,7 +92,7 @@ export default function BeforeAfterSlider({
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`text-[11px] font-bold uppercase tracking-wider ${
+          className={`text-[11px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} ${
             theme ? theme.textMuted : 'text-base-content/70'
           }`}
         >
@@ -154,14 +155,14 @@ export default function BeforeAfterSlider({
 
         {/* Corner Labels */}
         <span
-          className={`pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm shadow-sm ${
+          className={`pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} backdrop-blur-sm shadow-sm ${
             theme ? theme.elevatedBg : 'bg-base-200/90 text-base-content border border-neutral-light'
           }`}
         >
           {resolvedBeforeLabel}
         </span>
         <span
-          className={`pointer-events-none absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm shadow-sm ${
+          className={`pointer-events-none absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-lg text-[10px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} backdrop-blur-sm shadow-sm ${
             theme ? theme.accentSolidBadge : 'bg-base-200/90 text-base-content border border-neutral-light'
           }`}
         >

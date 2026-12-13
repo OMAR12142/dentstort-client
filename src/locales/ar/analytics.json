@@ -34,7 +34,9 @@
     "totalSessions": "إجمالي الجلسات",
     "totalSessionsYear": "إجمالي جلسات {{year}}",
     "totalExpenses": "إجمالي المصروفات",
-    "netProfit": "صافي الربح"
+    "totalExpensesYear": "مصروفات {{year}}",
+    "netProfit": "صافي الربح",
+    "netProfitYear": "صافي ربح {{year}}"
   },
   "subtext": {
     "grossEarnings": "العمولات + الرواتب الثابتة",
@@ -59,6 +61,7 @@
   "filters": {
     "clinic": "العيادة",
     "allClinics": "كل العيادات",
+    "allYear": "السنة كاملة",
     "timeframe": "الفترة الزمنية",
     "insurance": "التأمين",
     "both": "الكل",
@@ -71,6 +74,19 @@
     "selectFormat": "اختر الصيغة",
     "pdfDocument": "ملف PDF",
     "csvSpreadsheet": "ملف Excel / CSV"
+  },
+  "export": {
+    "reportTitle": "تقرير الأرباح والمصروفات — DentStory",
+    "reportingPeriod": "فترة التقرير",
+    "generatedOn": "تاريخ الإنشاء",
+    "summarySection": "الملخص المالي",
+    "fixedSalaries": "الرواتب الثابتة",
+    "breakdownSection": "تفصيل العيادات",
+    "commissions": "العمولات",
+    "pdfSuccess": "تم تحميل تقرير PDF بنجاح!",
+    "pdfError": "تعذر إنشاء تقرير PDF.",
+    "csvSuccess": "تم تحميل ملف Excel / CSV بنجاح!",
+    "csvError": "تعذر إنشاء ملف CSV."
   },
   "emptyState": {
     "noActivity": "لم يتم رصد أي نشاط في هذه الفترة",

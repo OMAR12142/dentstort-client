@@ -1,9 +1,9 @@
-import { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState, useRef } from 'react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   User, Phone, ShieldCheck, AlertCircle,
-  CheckCircle2, Camera, Trash2, Loader2, Lock, ChevronRight, Eye, X,
+  CheckCircle2, Camera, Trash2, Loader2, Lock, ChevronRight, Eye, X, Crop, Check,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -11,6 +11,7 @@ import { useUpdateProfile, useUploadPhoto, useRemovePhoto } from '../hooks/useAu
 import Card from '../components/Card';
 import Button from '../components/Button';
 import SEO from '../components/common/SEO';
+import ImageEditorModal from '../components/common/ImageEditorModal';
 
 export default function ProfilePage() {
   const { t } = useTranslation(['profile', 'common']);
@@ -22,8 +23,28 @@ export default function ProfilePage() {
 
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [photoError, setPhotoError] = useState('');
+  const [stagedAvatar, setStagedAvatar] = useState(null);
+  const [isAvatarEditorOpen, setIsAvatarEditorOpen] = useState(false);
+  const stagedAvatarUrlRef = useRef('');
   const [viewPhotoModal, setViewPhotoModal] = useState(false);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (stagedAvatarUrlRef.current) {
+        URL.revokeObjectURL(stagedAvatarUrlRef.current);
+        stagedAvatarUrlRef.current = '';
+      }
+    };
+  }, []);
+
+  const clearStagedAvatar = () => {
+    if (stagedAvatarUrlRef.current) {
+      URL.revokeObjectURL(stagedAvatarUrlRef.current);
+      stagedAvatarUrlRef.current = '';
+    }
+    setStagedAvatar(null);
+  };
 
   const { mutate: updateProfile, isPending: isUpdatingProfile } = useUpdateProfile();
   const { mutate: uploadPhoto, isPending: isUploadingPhoto } = useUploadPhoto();
@@ -34,6 +55,7 @@ export default function ProfilePage() {
 
   const handlePhotoSelect = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setPhotoError('');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -44,10 +66,35 @@ export default function ProfilePage() {
       setPhotoError(t('photo.maxSize2MbError'));
       return;
     }
-    uploadPhoto(file, {
+    clearStagedAvatar();
+    const previewUrl = URL.createObjectURL(file);
+    stagedAvatarUrlRef.current = previewUrl;
+    setStagedAvatar({ file, previewUrl, isEdited: false });
+  };
+
+  const handleConfirmAvatarEdit = (editedFiles) => {
+    const file = editedFiles?.[0];
+    setIsAvatarEditorOpen(false);
+    if (!file || !stagedAvatar) return;
+    if (stagedAvatarUrlRef.current) {
+      URL.revokeObjectURL(stagedAvatarUrlRef.current);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    stagedAvatarUrlRef.current = previewUrl;
+    setStagedAvatar({
+      file,
+      previewUrl,
+      isEdited: file !== stagedAvatar.file,
+    });
+  };
+
+  const handleSaveStagedAvatar = () => {
+    if (!stagedAvatar?.file || isPhotoLoading) return;
+    setPhotoError('');
+    uploadPhoto(stagedAvatar.file, {
+      onSuccess: () => clearStagedAvatar(),
       onError: (err) => setPhotoError(err?.response?.data?.message || t('photo.uploadFailed')),
     });
-    e.target.value = '';
   };
 
   const handleRemovePhoto = () => {
@@ -79,7 +126,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Profile Card (Photo + Info) */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+      <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <Card className="p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 lg:gap-8">
             <div className="flex flex-col items-center sm:items-start gap-4 shrink-0">
@@ -89,47 +136,89 @@ export default function ProfilePage() {
                     <Loader2 size={32} className="text-primary animate-spin" />
                   </div>
                 )}
-                {hasPhoto ? (
+                {stagedAvatar ? (
+                  <img src={stagedAvatar.previewUrl} alt={user.name} className="w-full h-full object-cover" />
+                ) : hasPhoto ? (
                   <img src={user.profilePhoto.url} alt={user.name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-primary/10 flex items-center justify-center">
                     <User size={48} className="text-primary/60" />
                   </div>
                 )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isPhotoLoading}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary text-primary hover:bg-primary/10 transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <Camera size={14} />
-                  {hasPhoto ? t('photo.change') : t('photo.upload')}
-                </button>
-                {hasPhoto && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setViewPhotoModal(true)}
-                      className="p-1.5 rounded-lg text-primary border border-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
-                      title={t('photo.viewFull')}
-                    >
-                      <Eye size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteModal(true)}
-                      disabled={isPhotoLoading}
-                      className="p-1.5 rounded-lg text-error border border-error hover:bg-error/10 transition-colors disabled:opacity-50"
-                      title={t('photo.remove')}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </>
+                {stagedAvatar?.isEdited && (
+                  <span className="absolute bottom-1.5 inset-x-0 mx-auto w-fit px-2 py-0.5 rounded-full bg-success text-white text-[9px] font-bold shadow">
+                    {t('common:imageEditor.editedBadge', 'Edited')}
+                  </span>
                 )}
               </div>
+
+              {stagedAvatar ? (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsAvatarEditorOpen(true)}
+                    disabled={isPhotoLoading}
+                    title={t('common:imageEditor.editPhoto', 'Edit & Crop')}
+                    aria-label={t('common:imageEditor.editPhoto', 'Edit & Crop')}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-neutral-light bg-base-200 hover:border-primary/40 text-base-content transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <Crop size={13} className="text-primary" />
+                    <span>{t('common:imageEditor.editShort', 'Edit')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveStagedAvatar}
+                    disabled={isPhotoLoading}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-content hover:bg-primary/90 transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Check size={13} />
+                    <span>{t('common:imageEditor.savePhotoBtn', 'Save Photo')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearStagedAvatar}
+                    disabled={isPhotoLoading}
+                    title={t('common:actions.cancel', 'Cancel')}
+                    aria-label={t('common:actions.cancel', 'Cancel')}
+                    className="p-1.5 rounded-lg border border-neutral-light text-base-content/70 hover:text-error hover:border-error/40 transition-colors cursor-pointer"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isPhotoLoading}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary text-primary hover:bg-primary/10 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Camera size={14} />
+                    {hasPhoto ? t('photo.change') : t('photo.upload')}
+                  </button>
+                  {hasPhoto && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setViewPhotoModal(true)}
+                        className="p-1.5 rounded-lg text-primary border border-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
+                        title={t('photo.viewFull')}
+                      >
+                        <Eye size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteModal(true)}
+                        disabled={isPhotoLoading}
+                        className="p-1.5 rounded-lg text-error border border-error hover:bg-error/10 transition-colors disabled:opacity-50"
+                        title={t('photo.remove')}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handlePhotoSelect} />
             </div>
 
@@ -157,10 +246,10 @@ export default function ProfilePage() {
             </div>
           </div>
         </Card>
-      </motion.div>
+      </Motion.div>
 
       {/* Personal Information */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+      <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
         <Card className="p-0 overflow-hidden">
           <div className="px-5 py-4 border-b border-neutral-light flex items-center gap-2">
             <ShieldCheck size={18} className="text-primary" />
@@ -217,23 +306,23 @@ export default function ProfilePage() {
               </Button>
               <AnimatePresence>
                 {profileSuccess && (
-                  <motion.span
+                  <Motion.span
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0 }}
                     className="text-success text-sm font-semibold flex items-center gap-1"
                   >
                     <CheckCircle2 size={15} /> {t('saved')}
-                  </motion.span>
+                  </Motion.span>
                 )}
               </AnimatePresence>
             </div>
           </form>
         </Card>
-      </motion.div>
+      </Motion.div>
 
       {/* Security Link */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+      <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
         <Link to="/profile/security">
           <Card className="p-0 overflow-hidden hover:border-warning/30 transition-all cursor-pointer group">
             <div className="px-5 py-4 flex items-center justify-between">
@@ -250,20 +339,20 @@ export default function ProfilePage() {
             </div>
           </Card>
         </Link>
-      </motion.div>
+      </Motion.div>
 
       {/* Photo View Modal */}
       <AnimatePresence>
         {viewPhotoModal && hasPhoto && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setViewPhotoModal(false)}
               className="absolute inset-0 bg-base-neutral/80 backdrop-blur-sm cursor-pointer"
             />
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -285,7 +374,7 @@ export default function ProfilePage() {
                   className="max-w-full max-h-[60vh] object-contain rounded-lg border border-neutral-light shadow-sm"
                 />
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -294,14 +383,14 @@ export default function ProfilePage() {
       <AnimatePresence>
         {confirmDeleteModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setConfirmDeleteModal(false)}
               className="absolute inset-0 bg-base-neutral/80 backdrop-blur-sm cursor-pointer"
             />
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -328,10 +417,19 @@ export default function ProfilePage() {
                   {t('common:actions.delete')}
                 </button>
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>
+
+      <ImageEditorModal
+        isOpen={isAvatarEditorOpen && Boolean(stagedAvatar?.file)}
+        files={stagedAvatar?.file ? [stagedAvatar.file] : []}
+        defaultAspect="1:1"
+        isProcessing={isUploadingPhoto}
+        onClose={() => setIsAvatarEditorOpen(false)}
+        onConfirm={handleConfirmAvatarEdit}
+      />
     </div>
   );
 }

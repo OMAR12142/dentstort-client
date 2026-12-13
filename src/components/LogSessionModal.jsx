@@ -1,10 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Upload, X, AlertCircle, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import Modal from './Modal';
+import ImageEditorModal from './common/ImageEditorModal';
+import StagedImageCard from './common/StagedImageCard';
 import { useCreateSession, useUpdateSession } from '../hooks/useSessions';
 import { usePatients } from '../hooks/usePatients';
+import { usePlan } from '../hooks/usePlan';
+import { useMySubscription } from '../hooks/useSubscription';
+import { PlanLockPill, QuotaMeterPill } from './subscription/PlanTeaserGate';
+import { toLocalDateString } from '../utils/dateUtils';
 
 const DEFAULT_CATEGORIES = [
   'Surgery', 'Implant', 'Endo', 'Perio', 'Fixed', 'Removable', 'Restorative', 'General',
@@ -25,91 +31,145 @@ const saveCustomCategory = (cat) => {
   }
 };
 
-export default function LogSessionModal({ 
-  open, 
-  onClose, 
-  initialPatientId, 
-  sessionToEdit, 
+function toLocalDateTimeInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function buildInitialSessionForm(sessionToEdit, defaults = {}) {
+  if (sessionToEdit) {
+    let cats = [];
+    if (Array.isArray(sessionToEdit.treatment_category)) {
+      cats = sessionToEdit.treatment_category;
+    } else if (sessionToEdit.treatment_category) {
+      cats = [sessionToEdit.treatment_category];
+    }
+    return {
+      date: toLocalDateString(sessionToEdit.date || new Date()),
+      treatment_categories: cats,
+      treatment_details: sessionToEdit.treatment_details || '',
+      total_cost: sessionToEdit.total_cost ?? '',
+      amount_paid: sessionToEdit.amount_paid ?? '',
+      next_appointment: toLocalDateTimeInput(sessionToEdit.next_appointment),
+    };
+  }
+  return {
+    date: toLocalDateString(new Date()),
+    treatment_categories: Array.isArray(defaults.initialCategories) ? defaults.initialCategories : [],
+    treatment_details: defaults.initialTreatmentDetails || '',
+    total_cost:
+      defaults.initialTotalCost !== undefined && defaults.initialTotalCost !== ''
+        ? String(defaults.initialTotalCost)
+        : '',
+    amount_paid:
+      defaults.initialAmountPaid !== undefined && defaults.initialAmountPaid !== ''
+        ? String(defaults.initialAmountPaid)
+        : '',
+    next_appointment: '',
+  };
+}
+
+export default function LogSessionModal({
+  open,
+  onClose,
+  initialPatientId,
+  sessionToEdit,
   linkedAppointmentId,
   initialClinicId,
+  initialTotalCost = '',
+  initialAmountPaid = '',
+  initialTreatmentDetails = '',
+  initialCategories = null,
+}) {
+  const { t } = useTranslation(['sessions', 'common']);
+  const isEditMode = !!sessionToEdit;
+  const modalKey =
+    sessionToEdit?._id ||
+    `${initialPatientId || 'new'}-${initialAmountPaid}-${initialTotalCost}-${initialTreatmentDetails ? 'prefill' : 'std'}`;
+
+  return (
+    <Modal open={open} onClose={onClose} title={isEditMode ? t('editTitle') : t('title')} size="lg">
+      {open ? (
+        <LogSessionForm
+          key={modalKey}
+          onClose={onClose}
+          initialPatientId={initialPatientId}
+          sessionToEdit={sessionToEdit}
+          linkedAppointmentId={linkedAppointmentId}
+          initialClinicId={initialClinicId}
+          initialTotalCost={initialTotalCost}
+          initialAmountPaid={initialAmountPaid}
+          initialTreatmentDetails={initialTreatmentDetails}
+          initialCategories={initialCategories}
+        />
+      ) : null}
+    </Modal>
+  );
+}
+
+function LogSessionForm({
+  onClose,
+  initialPatientId,
+  sessionToEdit,
+  linkedAppointmentId,
+  initialClinicId,
+  initialTotalCost,
+  initialAmountPaid,
+  initialTreatmentDetails,
+  initialCategories,
 }) {
   const { t, i18n } = useTranslation(['sessions', 'common']);
   const isRtl = i18n.language?.startsWith('ar');
+  const { getLimit, openUpgradeModal } = usePlan();
+  const maxSessions = getLimit('maxSessions');
+  const maxSessionImages = getLimit('maxSessionImages') ?? 5;
+
+  const { data: subData } = useMySubscription(Boolean(maxSessions !== null));
+  const totalSessionsUsed = subData?.usage?.totalSessions ?? 0;
+
   const { mutate: createMutate, isPending: createPending } = useCreateSession();
   const { mutate: updateMutate, isPending: updatePending } = useUpdateSession();
   const { data: patientsData } = usePatients({ page: 1, limit: 200 });
 
   const patients = patientsData?.patients || [];
-
   const isEditMode = !!sessionToEdit;
   const isPending = createPending || updatePending;
 
-  const [files, setFiles] = useState([]);
-  const [existingMedia, setExistingMedia] = useState([]);
+  const [fileItems, setFileItems] = useState([]);
+  const [existingMedia, setExistingMedia] = useState(() =>
+    isEditMode && sessionToEdit ? sessionToEdit.media_urls || [] : []
+  );
   const [patientSearch, setPatientSearch] = useState('');
-  const [selectedPatientId, setSelectedPatientId] = useState(initialPatientId || '');
-  const [formData, setFormData] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    treatment_categories: [],
-    treatment_details: '',
-    total_cost: '',
-    amount_paid: '',
-    next_appointment: '',
-  });
+  const [selectedPatientId, setSelectedPatientId] = useState(() =>
+    isEditMode && sessionToEdit ? sessionToEdit.patient_id : initialPatientId || ''
+  );
+  const [formData, setFormData] = useState(() =>
+    buildInitialSessionForm(sessionToEdit, {
+      initialTotalCost,
+      initialAmountPaid,
+      initialTreatmentDetails,
+      initialCategories,
+    })
+  );
   const [errors, setErrors] = useState({});
   const [customCatInput, setCustomCatInput] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [zeroConfirmOpen, setZeroConfirmOpen] = useState(false);
 
-  // Build the full list of available categories
-  const allCategories = [...new Set([...DEFAULT_CATEGORIES, ...getCustomCategories()])];
-
+  const createdUrlsRef = useRef(new Set());
+  const [editingFileIndex, setEditingFileIndex] = useState(null);
   useEffect(() => {
-    if (isEditMode && sessionToEdit) {
-      setSelectedPatientId(sessionToEdit.patient_id);
+    const urls = createdUrlsRef.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, []);
 
-      // Handle legacy single string or new array format
-      let cats = [];
-      if (Array.isArray(sessionToEdit.treatment_category)) {
-        cats = sessionToEdit.treatment_category;
-      } else if (sessionToEdit.treatment_category) {
-        cats = [sessionToEdit.treatment_category];
-      }
-
-      setFormData({
-        date: new Date(sessionToEdit.date).toISOString().slice(0, 10),
-        treatment_categories: cats,
-        treatment_details: sessionToEdit.treatment_details || '',
-        total_cost: sessionToEdit.total_cost || '',
-        amount_paid: sessionToEdit.amount_paid || '',
-        next_appointment: sessionToEdit.next_appointment
-          ? new Date(sessionToEdit.next_appointment).toISOString().slice(0, 10)
-          : '',
-      });
-      setFiles([]);
-      setExistingMedia(sessionToEdit.media_urls || []);
-    } else {
-      if (initialPatientId) {
-        setSelectedPatientId(initialPatientId);
-      } else {
-        setSelectedPatientId('');
-      }
-      setFormData({
-        date: new Date().toISOString().slice(0, 10),
-        treatment_categories: [],
-        treatment_details: '',
-        total_cost: '',
-        amount_paid: '',
-        next_appointment: '',
-      });
-      setFiles([]);
-      setExistingMedia([]);
-    }
-    setPatientSearch('');
-    setErrors({});
-    setCustomCatInput('');
-    setShowCustomInput(false);
-  }, [open, sessionToEdit, initialPatientId, isEditMode]);
+  const allCategories = [...new Set([...DEFAULT_CATEGORIES, ...getCustomCategories()])];
 
   const filteredPatients = patients.filter((p) =>
     p.name.toLowerCase().includes(patientSearch.toLowerCase())
@@ -128,7 +188,7 @@ export default function LogSessionModal({
   const toggleCategory = (cat) => {
     setFormData((prev) => {
       const cats = prev.treatment_categories.includes(cat)
-        ? prev.treatment_categories.filter(c => c !== cat)
+        ? prev.treatment_categories.filter((c) => c !== cat)
         : [...prev.treatment_categories, cat];
       return { ...prev, treatment_categories: cats };
     });
@@ -139,10 +199,7 @@ export default function LogSessionModal({
     const trimmed = customCatInput.trim();
     if (!trimmed) return;
 
-    // Save to localStorage for future use
     saveCustomCategory(trimmed);
-
-    // Add to current selection if not already there
     setFormData((prev) => {
       const cats = prev.treatment_categories.includes(trimmed)
         ? prev.treatment_categories
@@ -182,34 +239,84 @@ export default function LogSessionModal({
       return;
     }
 
-    setFiles((prev) => {
-      const currentTotal = existingMedia.length + prev.length;
-      const maxAllowed = 5 - currentTotal;
+    const currentTotal = existingMedia.length + fileItems.length;
+    const maxAllowed = maxSessionImages - currentTotal;
 
-      if (maxAllowed <= 0) {
-        setErrors((p) => ({ ...p, media: t('validation.maxReached') }));
-        return prev;
+    if (maxAllowed <= 0) {
+      if (maxSessionImages < 5) {
+        openUpgradeModal({
+          defaultPlan: 'pro',
+          triggerFeature: 'maxSessionImages',
+          quotaInfo: { current: currentTotal, limit: maxSessionImages },
+        });
       }
+      setErrors((p) => ({ ...p, media: t('validation.maxReached', { max: maxSessionImages }) }));
+      return;
+    }
 
-      const toAdd = validFiles.slice(0, maxAllowed);
-      if (validFiles.length > maxAllowed) {
-        const limitMsg = t('validation.onlyAddedLimit', { count: maxAllowed });
-        setErrors((p) => ({
-          ...p,
-          media: uniqueReason ? `${uniqueReason} ${limitMsg}` : limitMsg,
-        }));
-      } else if (uniqueReason) {
-        setErrors((p) => ({ ...p, media: uniqueReason }));
-      } else {
-        clearError('media');
-      }
-
-      return [...prev, ...toAdd];
+    const toAdd = validFiles.slice(0, maxAllowed).map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      createdUrlsRef.current.add(previewUrl);
+      return { file, previewUrl, isEdited: false };
     });
+
+    if (validFiles.length > maxAllowed) {
+      const limitMsg = t('validation.onlyAddedLimit', { count: maxAllowed });
+      setErrors((p) => ({
+        ...p,
+        media: uniqueReason ? `${uniqueReason} ${limitMsg}` : limitMsg,
+      }));
+    } else if (uniqueReason) {
+      setErrors((p) => ({ ...p, media: uniqueReason }));
+    } else {
+      clearError('media');
+    }
+
+    if (toAdd.length > 0) {
+      setFileItems((prev) => [...prev, ...toAdd]);
+    }
   };
 
-  const removeFile = (idx) => setFiles((f) => f.filter((_, i) => i !== idx));
-  const removeExistingMedia = (idx) => setExistingMedia((m) => m.filter((_, i) => i !== idx));
+  const handleSessionImageEdited = (editedFiles) => {
+    const editedFile = editedFiles?.[0];
+    const targetIdx = editingFileIndex;
+    setEditingFileIndex(null);
+    if (targetIdx === null || !editedFile) return;
+
+    setFileItems((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== targetIdx) return item;
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+          createdUrlsRef.current.delete(item.previewUrl);
+        }
+        const newUrl = URL.createObjectURL(editedFile);
+        createdUrlsRef.current.add(newUrl);
+        return {
+          file: editedFile,
+          previewUrl: newUrl,
+          isEdited: editedFile !== item.file,
+        };
+      }),
+    );
+  };
+
+  const removeFile = (idx) => {
+    setFileItems((prev) => {
+      const removed = prev[idx];
+      if (removed?.previewUrl) {
+        URL.revokeObjectURL(removed.previewUrl);
+        createdUrlsRef.current.delete(removed.previewUrl);
+      }
+      return prev.filter((_, i) => i !== idx);
+    });
+    clearError('media');
+  };
+
+  const removeExistingMedia = (idx) => {
+    setExistingMedia((m) => m.filter((_, i) => i !== idx));
+    clearError('media');
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -218,17 +325,28 @@ export default function LogSessionModal({
     if (!selectedPatientId) errs.patient_id = t('validation.selectPatient');
     if (formData.treatment_categories.length === 0) errs.treatment_category = t('validation.selectCategory');
 
-    if (existingMedia.length + files.length > 5) {
-      errs.media = t('validation.maxTotalExceeded');
+    const hasTotalCost = formData.total_cost !== '';
+    const hasAmountPaid = formData.amount_paid !== '';
+    const tCost = hasTotalCost ? parseFloat(formData.total_cost) : 0;
+    const aPaid = hasAmountPaid ? parseFloat(formData.amount_paid) : 0;
+
+    if (hasTotalCost && (Number.isNaN(tCost) || tCost < 0)) {
+      errs.total_cost = t('validation.nonNegativeAmount');
+    }
+    if (hasAmountPaid && (Number.isNaN(aPaid) || aPaid < 0)) {
+      errs.amount_paid = t('validation.nonNegativeAmount');
+    } else if (hasAmountPaid && tCost > 0 && aPaid > tCost) {
+      errs.amount_paid = t('validation.paidExceedsCost');
+    }
+
+    if (existingMedia.length + fileItems.length > maxSessionImages) {
+      errs.media = t('validation.maxTotalExceeded', { max: maxSessionImages });
     }
 
     if (Object.keys(errs).length) {
       setErrors(errs);
       return;
     }
-
-    const tCost = parseFloat(formData.total_cost) || 0;
-    const aPaid = parseFloat(formData.amount_paid) || 0;
 
     if (tCost === 0 && aPaid === 0) {
       setZeroConfirmOpen(true);
@@ -238,8 +356,17 @@ export default function LogSessionModal({
     executeSubmit();
   };
 
+  const cleanupPreviewUrls = () => {
+    createdUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+    createdUrlsRef.current.clear();
+  };
+
   const executeSubmit = () => {
     setZeroConfirmOpen(false);
+
+    const handleMutationError = (err) => {
+      toast.error(err?.response?.data?.message || err?.message || t('toast.saveFailed'));
+    };
 
     if (isEditMode) {
       const fd = new FormData();
@@ -247,17 +374,16 @@ export default function LogSessionModal({
       fd.append('date', formData.date);
       fd.append('treatment_category', JSON.stringify(formData.treatment_categories));
       fd.append('treatment_details', formData.treatment_details);
-      fd.append('total_cost', formData.total_cost);
+      fd.append('total_cost', formData.total_cost || '0');
       fd.append('amount_paid', formData.amount_paid || '0');
       if (formData.next_appointment) {
         fd.append('next_appointment', formData.next_appointment);
       }
 
-      // Send the current list of existing media URLs as kept
       fd.append('existing_media', JSON.stringify(existingMedia));
 
-      if (files.length > 0) {
-        files.forEach((f) => fd.append('images', f));
+      if (fileItems.length > 0) {
+        fileItems.forEach((item) => fd.append('images', item.file));
       }
 
       updateMutate(
@@ -269,10 +395,12 @@ export default function LogSessionModal({
             } else {
               toast.success(t('toast.updated'));
             }
-            setFiles([]);
+            cleanupPreviewUrls();
+            setFileItems([]);
             setErrors({});
             onClose();
           },
+          onError: handleMutationError,
         }
       );
     } else {
@@ -281,13 +409,13 @@ export default function LogSessionModal({
       fd.append('date', formData.date);
       fd.append('treatment_category', JSON.stringify(formData.treatment_categories));
       fd.append('treatment_details', formData.treatment_details);
-      fd.append('total_cost', formData.total_cost);
+      fd.append('total_cost', formData.total_cost || '0');
       fd.append('amount_paid', formData.amount_paid || '0');
       if (formData.next_appointment) {
         fd.append('next_appointment', formData.next_appointment);
       }
-      if (files.length > 0) {
-        files.forEach((f) => fd.append('images', f));
+      if (fileItems.length > 0) {
+        fileItems.forEach((item) => fd.append('images', item.file));
       }
 
       if (linkedAppointmentId) {
@@ -304,21 +432,35 @@ export default function LogSessionModal({
           } else {
             toast.success(t('toast.created'));
           }
-          setFiles([]);
+          cleanupPreviewUrls();
+          setFileItems([]);
           setErrors({});
           setPatientSearch('');
           onClose();
         },
+        onError: handleMutationError,
       });
     }
   };
 
-  const modalTitle = isEditMode ? t('editTitle') : t('title');
   const errCls = 'border-error focus:border-error focus:ring-error';
+  const remainingSlots = Math.max(0, maxSessionImages - existingMedia.length - fileItems.length);
 
   return (
-    <Modal open={open} onClose={onClose} title={modalTitle} size="lg">
+    <>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {!isEditMode && maxSessions !== null && (
+          <div className="flex justify-end">
+            <QuotaMeterPill
+              label={t('gates.sessionsQuota', { current: totalSessionsUsed, limit: maxSessions })}
+              current={totalSessionsUsed}
+              limit={maxSessions}
+              featureKey="maxSessions"
+              requiredPlan="pro"
+            />
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           {/* Patient selector only – clinic comes from patient record */}
           <div className="md:col-span-2">
@@ -374,7 +516,7 @@ export default function LogSessionModal({
             type="date"
             value={formData.date}
             onChange={(e) => handleFormChange('date', e.target.value)}
-            className="input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+            className="input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all tabular-nums"
           />
         </div>
 
@@ -384,7 +526,6 @@ export default function LogSessionModal({
             {t('form.treatmentCategory')} <span className="text-error">*</span>
           </label>
 
-          {/* Selected tags */}
           {formData.treatment_categories.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-3">
               {formData.treatment_categories.map((cat) => (
@@ -405,7 +546,6 @@ export default function LogSessionModal({
             </div>
           )}
 
-          {/* Category chips to pick from */}
           <div className="flex flex-wrap gap-1.5 mb-2">
             {allCategories.map((cat) => {
               const isSelected = formData.treatment_categories.includes(cat);
@@ -424,7 +564,6 @@ export default function LogSessionModal({
               );
             })}
 
-            {/* Add Custom button */}
             {!showCustomInput && (
               <button
                 type="button"
@@ -437,7 +576,6 @@ export default function LogSessionModal({
             )}
           </div>
 
-          {/* Custom category input */}
           {showCustomInput && (
             <div className="flex gap-2 mt-2">
               <input
@@ -492,7 +630,7 @@ export default function LogSessionModal({
         </div>
 
         {/* Financials */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="label text-sm font-semibold text-base-content/80">
               {t('form.totalCost')}
@@ -500,9 +638,10 @@ export default function LogSessionModal({
             <input
               name="total_cost"
               type="number"
+              min="0"
               step="0.01"
-              className={`input input-bordered w-full rounded-lg transition-all ${errors.total_cost ? errCls : 'focus:border-primary focus:ring-1 focus:ring-primary'}`}
-              placeholder="500"
+              className={`input input-bordered w-full rounded-lg tabular-nums transition-all ${errors.total_cost ? errCls : 'focus:border-primary focus:ring-1 focus:ring-primary'}`}
+              placeholder={t('form.totalCostPlaceholder')}
               value={formData.total_cost}
               onChange={(e) => handleFormChange('total_cost', e.target.value)}
             />
@@ -518,12 +657,19 @@ export default function LogSessionModal({
             <input
               name="amount_paid"
               type="number"
+              min="0"
               step="0.01"
-              className="input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-              placeholder="200"
+              className={`input input-bordered w-full rounded-lg tabular-nums transition-all ${errors.amount_paid ? errCls : 'focus:border-primary focus:ring-1 focus:ring-primary'}`}
+              placeholder={t('form.amountPaidPlaceholder')}
               value={formData.amount_paid}
               onChange={(e) => handleFormChange('amount_paid', e.target.value)}
             />
+            {errors.amount_paid && (
+              <div className="flex items-center gap-1.5 text-xs text-error mt-1.5">
+                <AlertCircle size={14} />
+                {errors.amount_paid}
+              </div>
+            )}
           </div>
         </div>
 
@@ -533,7 +679,7 @@ export default function LogSessionModal({
           <input
             name="next_appointment"
             type="datetime-local"
-            className="input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+            className="input input-bordered w-full rounded-lg focus:border-primary focus:ring-1 focus:ring-primary transition-all tabular-nums"
             value={formData.next_appointment}
             onChange={(e) => handleFormChange('next_appointment', e.target.value)}
           />
@@ -541,22 +687,39 @@ export default function LogSessionModal({
 
         {/* File Upload */}
         <div>
-          <label className="label text-sm font-semibold text-base-content/80">
-            {t('form.uploadImages')}
-            <span className="text-xs text-base-content/50 ms-1">
-              {t('form.slotsRemaining', { count: 5 - existingMedia.length - files.length })}
+          <label className="label text-sm font-semibold text-base-content/80 flex items-center justify-between gap-2 flex-wrap">
+            <span>
+              {t('form.uploadImages')}
+              <span className="text-xs text-base-content/50 ms-1 tabular-nums">
+                {t('form.slotsRemaining', { count: remainingSlots })}
+              </span>
             </span>
+            {maxSessionImages < 5 && (
+              <button
+                type="button"
+                onClick={() =>
+                  openUpgradeModal({
+                    defaultPlan: 'pro',
+                    triggerFeature: 'maxSessionImages',
+                    quotaInfo: { current: existingMedia.length + fileItems.length, limit: maxSessionImages },
+                  })
+                }
+                className="inline-flex items-center gap-1 cursor-pointer"
+              >
+                <PlanLockPill requiredPlan="pro" />
+              </button>
+            )}
           </label>
           <label className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-4 sm:p-6 cursor-pointer transition-colors ${errors.media ? 'border-error bg-error/5' : 'border-neutral-light hover:border-primary hover:bg-primary/5'
             }`}>
             <Upload size={28} className={`${errors.media ? 'text-error' : 'text-base-content/50'} mb-2`} />
-            <span className={`text-sm ${errors.media ? 'text-error font-medium' : 'text-base-content/70'}`}>
+            <span className={`text-sm text-center ${errors.media ? 'text-error font-medium' : 'text-base-content/70'}`}>
               {errors.media ? errors.media : isEditMode ? t('form.clickAddMoreMedia') : t('form.clickUploadMedia')}
             </span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              multiple
+              multiple={maxSessionImages > 1}
               className="hidden"
               onChange={handleFiles}
             />
@@ -582,7 +745,7 @@ export default function LogSessionModal({
                     <button
                       type="button"
                       onClick={() => removeExistingMedia(i)}
-                      className="absolute inset-0 bg-red-500/80 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                      className="absolute inset-0 bg-error/85 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
                       title={t('form.removeFromSession')}
                     >
                       <X size={20} className="text-white" />
@@ -594,33 +757,20 @@ export default function LogSessionModal({
           )}
 
           {/* New Uploads Preview */}
-          {files.length > 0 && (
+          {fileItems.length > 0 && (
             <div className="mt-4">
               <span className={`text-[10px] font-bold text-primary mb-2 block ${isRtl ? '' : 'uppercase tracking-wider'}`}>
                 {t('form.newMediaToUpload')}
               </span>
-              <div className="flex gap-2 flex-wrap">
-                {files.map((f, i) => (
-                  <div
-                    key={`new-${i}`}
-                    className="relative group w-16 h-16 rounded-lg overflow-hidden border border-primary/30"
-                  >
-                    <img
-                      src={URL.createObjectURL(f)}
-                      alt=""
-                      className="w-full h-full object-cover opacity-70"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeFile(i)}
-                      className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
-                    >
-                      <X size={16} className="text-white" />
-                    </button>
-                    <div className="absolute top-0 end-0 p-1">
-                      <div className="w-2 h-2 bg-primary rounded-full shadow-lg" />
-                    </div>
-                  </div>
+              <div className="flex gap-2.5 flex-wrap">
+                {fileItems.map((item, i) => (
+                  <StagedImageCard
+                    key={item.previewUrl}
+                    previewUrl={item.previewUrl}
+                    isEdited={Boolean(item.isEdited)}
+                    onEdit={() => setEditingFileIndex(i)}
+                    onRemove={() => removeFile(i)}
+                  />
                 ))}
               </div>
             </div>
@@ -673,6 +823,18 @@ export default function LogSessionModal({
           </div>
         </div>
       </Modal>
-    </Modal>
+
+      <ImageEditorModal
+        isOpen={editingFileIndex !== null && Boolean(fileItems[editingFileIndex]?.file)}
+        files={
+          editingFileIndex !== null && fileItems[editingFileIndex]?.file
+            ? [fileItems[editingFileIndex].file]
+            : []
+        }
+        defaultAspect="free"
+        onClose={() => setEditingFileIndex(null)}
+        onConfirm={handleSessionImageEdited}
+      />
+    </>
   );
 }

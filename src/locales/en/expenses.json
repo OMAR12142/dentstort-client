@@ -63,7 +63,8 @@
     "updated": "Expense updated successfully",
     "deleted": "Expense deleted successfully",
     "createError": "Failed to add expense",
-    "updateError": "Failed to update expense"
+    "updateError": "Failed to update expense",
+    "deleteError": "Failed to delete expense"
   },
   "table": {
     "date": "Date",
@@ -117,7 +118,8 @@
     "removeExpense": "Remove Expense?",
     "removeConfirmBtn": "Remove",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "resetFilters": "Reset Filters"
   },
   "validation": {
     "selectClinic": "Please select a clinic",

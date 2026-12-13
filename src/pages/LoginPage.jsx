@@ -44,6 +44,27 @@ export default function LoginPage() {
     }
   });
 
+  // Preserve pending upgrade intent if navigating from /register?plan=... -> /login
+  useState(() => {
+    const qPlan = searchParams.get('plan');
+    const qCycle = searchParams.get('cycle');
+    if (qPlan === 'pro' || qPlan === 'elite') {
+      try {
+        sessionStorage.setItem(
+          'dentstory_pending_upgrade',
+          JSON.stringify({
+            plan: qPlan,
+            cycle: ['monthly', 'quarterly', 'semiannual', 'annual'].includes(qCycle)
+              ? qCycle
+              : 'annual',
+          })
+        );
+      } catch {
+        // ignore
+      }
+    }
+  });
+
   const registerUrl = searchParams.toString() ? `/register?${searchParams.toString()}` : '/register';
 
   const handleSubmit = (e) => {

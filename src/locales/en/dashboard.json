@@ -33,6 +33,7 @@
     "timeframeTotalIncome": "{{timeframe}} Total Income",
     "timeframeSessions": "Sessions ({{timeframe}})",
     "timeframeExpenses": "Expenses ({{timeframe}})",
+    "includesFixedSalary": "Includes {{amount}} EGP fixed salary",
     "badgeFixed": "Fixed",
     "badgeHistory": "History",
     "badgeSpent": "Spent",
@@ -71,7 +72,9 @@
     "overview": "Overview",
     "activity": "Activity",
     "todaysShifts": "Today's Shifts",
-    "noClinicShiftsToday": "✨ No clinic shifts today. Enjoy your day!",
+    "inShiftNow": "In Shift Now",
+    "manageClinics": "Manage clinics",
+    "noClinicShiftsToday": "No clinic shifts scheduled for today.",
     "clinicEarnings": "Clinic Earnings",
     "overviewTimeframe": "Overview",
     "timeframeOverview": "{{timeframe}} Overview",
@@ -85,6 +88,7 @@
     "activeCount": "active",
     "activeBadge": "{{count}} active",
     "noTasksYet": "No tasks yet. Head to the Tasks page to get started!",
+    "allCaughtUp": "All caught up! No active tasks remaining.",
     "goToTasks": "Go to Tasks",
     "viewAllActiveTasks": "View all tasks ({{count}} active)",
     "manageTasks": "Manage tasks",
@@ -104,8 +108,15 @@
     "logSession": "Log Session",
     "addSession": "Add Session",
     "chatOnWhatsapp": "Chat on WhatsApp",
+    "copyAddress": "Copy address",
+    "copied": "Copied",
+    "toggleTaskComplete": "Mark task as completed",
     "custom": "Custom",
     "yesSaveSession": "Yes, Save Session"
+  },
+  "toast": {
+    "taskCompleted": "Task marked as completed",
+    "taskUpdateError": "Failed to update task"
   },
   "placeholders": {
     "typeCustomCategory": "Type custom category (e.g. Insurance)..."

@@ -13,14 +13,16 @@ export const useMonthlyEarnings = () =>
     queryFn: getMonthlyEarningsApi,
   });
 
-export const useTreatmentDistribution = (filters = {}) =>
+export const useTreatmentDistribution = (filters = {}, { enabled = true } = {}) =>
   useQuery({
     queryKey: ['analytics', 'treatment-distribution', filters],
     queryFn: () => getTreatmentDistributionApi(filters),
+    enabled,
   });
 
-export const useEarningsHistory = (filters = {}) =>
+export const useEarningsHistory = (filters = {}, { enabled = true } = {}) =>
   useQuery({
     queryKey: ['analytics', 'earnings-history', filters],
     queryFn: () => getEarningsHistoryApi(filters),
+    enabled,
   });

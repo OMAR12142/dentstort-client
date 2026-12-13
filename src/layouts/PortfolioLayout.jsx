@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Outlet, useLocation, useParams } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { exportPortfolioPdf } from '../utils/exportPortfolioPdf';
  */
 export default function PortfolioLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { slug } = useParams();
   const { t, i18n } = useTranslation('portfolio');
   const isArabic = i18n.language?.startsWith('ar');
@@ -47,7 +48,20 @@ export default function PortfolioLayout() {
 
   const activePdfSource = pdfSourceOverride?.slug === slug ? pdfSourceOverride : null;
   const activePdfData = activePdfSource?.data || portfolioData;
+  const hideBranding = Boolean(activePdfData?.hideBranding);
   const unfilteredTotalCasesCount = portfolioData?.pagination?.totalItems;
+  const hasCasesForLookbook =
+    (activePdfData?.cases?.length || 0) > 0 || (unfilteredTotalCasesCount || 0) > 0;
+  const canOpenLookbook = Boolean(activePdfData?.allowFlipbook && hasCasesForLookbook);
+
+  const handleOpenLookbookFromNav = useCallback(() => {
+    if (!canOpenLookbook) return;
+    if (typeof activePdfSource?.onOpenFlipbook === 'function') {
+      activePdfSource.onOpenFlipbook();
+    } else if (slug) {
+      navigate(`/portfolio/${encodeURIComponent(slug)}/flipbook`);
+    }
+  }, [activePdfSource, canOpenLookbook, navigate, slug]);
 
   const handleSavePdf = useCallback(async () => {
     if (isExportingPdf || !activePdfData) return;
@@ -124,9 +138,11 @@ export default function PortfolioLayout() {
       {/* Integrated Main Navbar */}
       <PublicNavbar
         portfolioTheme={portfolioTheme}
+        hideBranding={hideBranding}
         onSavePdf={activePdfData ? handleSavePdf : null}
         isExportingPdf={isExportingPdf}
         pdfProgress={pdfProgress}
+        onOpenLookbook={canOpenLookbook ? handleOpenLookbookFromNav : null}
       />
 
       {/* ── Page Content ── */}
@@ -145,6 +161,8 @@ export default function PortfolioLayout() {
                 portfolioTheme,
                 setPortfolioPdfSource,
                 unfilteredTotalCasesCount,
+                onSavePdf: activePdfData ? handleSavePdf : null,
+                isExportingPdf,
               }}
             />
           </motion.div>
@@ -152,7 +170,7 @@ export default function PortfolioLayout() {
       </main>
 
       {/* Integrated Main Footer */}
-      <PublicFooter portfolioTheme={portfolioTheme} />
+      <PublicFooter portfolioTheme={portfolioTheme} hideBranding={hideBranding} />
     </div>
   );
 }

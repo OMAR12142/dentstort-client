@@ -1,5 +1,18 @@
-import { motion } from 'framer-motion';
-import { Users, CalendarClock, ShieldCheck, DollarSign, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import {
+  Users,
+  CalendarClock,
+  ShieldCheck,
+  DollarSign,
+  TrendingUp,
+  Clock,
+  Crown,
+  Gem,
+  Award,
+  ArrowRight,
+  Loader2,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   PieChart,
@@ -9,7 +22,11 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { useAdminStats, useRevenueStats } from '../../hooks/useAdmin';
+import {
+  useAdminStats,
+  useRevenueStats,
+  useSeedFoundingDoctors,
+} from '../../hooks/useAdmin';
 import Card from '../../components/Card';
 import { CardSkeleton } from '../../components/Skeleton';
 
@@ -67,6 +84,24 @@ export default function AdminOverview() {
   const locale = i18n.language === 'ar' ? 'ar-EG' : 'en-EG';
   const { data: stats, isLoading: isStatsLoading, isError: isStatsError, error: statsError } = useAdminStats();
   const { data: revenue, isLoading: isRevLoading } = useRevenueStats();
+  const { mutateAsync: seedFounding, isPending: isSeedingFounding } = useSeedFoundingDoctors();
+
+  const subscriptionCounts = {
+    pending: stats?.pendingSubscriptions ?? 0,
+    pro: stats?.proCount ?? 0,
+    elite: stats?.eliteCount ?? 0,
+    lifetime: stats?.lifetimeCount ?? 0,
+  };
+
+  const handleSeedFounding = async () => {
+    if (isSeedingFounding) return;
+    try {
+      const res = await seedFounding();
+      toast.success(t('subscription.seedFoundingSuccess', { count: res?.updatedCount ?? 0 }));
+    } catch (err) {
+      toast.error(err?.response?.data?.message || t('subscription.seedFoundingFailed'));
+    }
+  };
 
   const isLoading = isStatsLoading || isRevLoading;
   const isError = isStatsError;
@@ -171,15 +206,10 @@ export default function AdminOverview() {
 
       {/* ── KPI Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-        {kpiCards.map((kpi, idx) => {
+        {kpiCards.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <motion.div
-              key={kpi.label}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.08 }}
-            >
+            <div key={kpi.label}>
               <Card className="hover:border-primary/40 transition-colors p-4 sm:p-5 h-full">
                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                   <div
@@ -188,29 +218,115 @@ export default function AdminOverview() {
                     <Icon size={20} className={kpi.color} />
                   </div>
                 </div>
-                <p className="text-2xl sm:text-3xl font-bold text-base-content">
+                <p className="text-2xl sm:text-3xl font-bold text-base-content tabular-nums">
                   {typeof kpi.value === 'number' ? kpi.value.toLocaleString(locale) : kpi.value}
                 </p>
                 <p className="text-xs sm:text-sm text-base-content/70 mt-1">
                   {kpi.label}
                 </p>
               </Card>
-            </motion.div>
+            </div>
           );
         })}
       </div>
 
+      {/* ── Subscriptions & Activations Row ── */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base sm:text-lg font-bold text-base-content flex items-center gap-2">
+            <Crown size={18} className="text-amber-500" />
+            <span>{t('subscription.sectionTitle')}</span>
+          </h2>
+
+          <button
+            type="button"
+            onClick={handleSeedFounding}
+            disabled={isSeedingFounding}
+            className="btn btn-sm bg-base-200 hover:bg-base-200 hover:border-amber-500/45 text-base-content border border-neutral-light rounded-xl gap-2 text-xs font-bold transition-all duration-200 disabled:opacity-60"
+          >
+            {isSeedingFounding ? <Loader2 size={14} className="animate-spin" /> : <Award size={14} className="text-amber-500" />}
+            <span>
+              {isSeedingFounding ? t('subscription.seedingFounding') : t('subscription.seedFoundingBtn')}
+            </span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Card className={`p-4 border transition-all duration-200 hover:border-amber-500/45 ${subscriptionCounts.pending > 0 ? 'border-amber-500/40 bg-amber-500/5' : ''}`}>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Clock size={18} />
+              </div>
+              {subscriptionCounts.pending > 0 && (
+                <Link
+                  to="/admin/dentists?filter=pending_verification"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline transition-colors"
+                >
+                  <span>{t('subscription.viewPending')}</span>
+                  <ArrowRight size={12} className="rtl:rotate-180" />
+                </Link>
+              )}
+            </div>
+            <p className="text-2xl font-black text-base-content tabular-nums">{fmt(subscriptionCounts.pending)}</p>
+            <p className="text-xs text-base-content/70 mt-0.5">{t('subscription.pendingRequests')}</p>
+          </Card>
+
+          <Card className="p-4 hover:border-primary/40 transition-all duration-200">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="w-9 h-9 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                <Crown size={18} />
+              </div>
+              <Link
+                to="/admin/dentists?filter=pro"
+                className="text-[11px] font-bold text-primary hover:underline"
+              >
+                <ArrowRight size={13} className="rtl:rotate-180" />
+              </Link>
+            </div>
+            <p className="text-2xl font-black text-base-content tabular-nums">{fmt(subscriptionCounts.pro)}</p>
+            <p className="text-xs text-base-content/70 mt-0.5">{t('subscription.activePro')}</p>
+          </Card>
+
+          <Card className="p-4 hover:border-amber-500/40 transition-all duration-200">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Gem size={18} />
+              </div>
+              <Link
+                to="/admin/dentists?filter=elite"
+                className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline"
+              >
+                <ArrowRight size={13} className="rtl:rotate-180" />
+              </Link>
+            </div>
+            <p className="text-2xl font-black text-base-content tabular-nums">{fmt(subscriptionCounts.elite)}</p>
+            <p className="text-xs text-base-content/70 mt-0.5">{t('subscription.activeElite')}</p>
+          </Card>
+
+          <Card className="p-4 hover:border-emerald-500/40 transition-all duration-200">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Award size={18} />
+              </div>
+              <Link
+                to="/admin/dentists?filter=lifetime"
+                className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                <ArrowRight size={13} className="rtl:rotate-180" />
+              </Link>
+            </div>
+            <p className="text-2xl font-black text-base-content tabular-nums">{fmt(subscriptionCounts.lifetime)}</p>
+            <p className="text-xs text-base-content/70 mt-0.5">{t('subscription.lifetimeFounding')}</p>
+          </Card>
+        </div>
+      </div>
+
       {/* ── Financial Summary Row ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-        {financialCards.map((kpi, idx) => {
+        {financialCards.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <motion.div
-              key={kpi.label}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: (idx + 3) * 0.08 }}
-            >
+            <div key={kpi.label}>
               <Card className="hover:border-primary/40 transition-colors p-4 sm:p-5 border-s-4 border-s-primary">
                 <div className="flex items-center gap-4">
                   <div
@@ -222,23 +338,19 @@ export default function AdminOverview() {
                     <p className={`text-xs sm:text-sm text-base-content/60 font-semibold ${isRtl ? '' : 'uppercase tracking-wider'}`}>
                       {kpi.label}
                     </p>
-                    <p className="text-xl sm:text-2xl font-black text-base-content mt-0.5">
+                    <p className="text-xl sm:text-2xl font-black text-base-content mt-0.5 tabular-nums">
                       {kpi.value}
                     </p>
                   </div>
                 </div>
               </Card>
-            </motion.div>
+            </div>
           );
         })}
       </div>
 
       {/* ── Insurance Distribution Chart ── */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-      >
+      <div>
         <Card className="p-4 sm:p-6">
           <h2 className="text-base sm:text-lg font-bold text-base-content mb-4 sm:mb-6">
             {t('overview.insuranceDistribution')}
@@ -278,7 +390,7 @@ export default function AdminOverview() {
             </div>
           )}
         </Card>
-      </motion.div>
+      </div>
     </div>
   );
 }

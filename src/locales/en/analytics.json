@@ -34,7 +34,9 @@
     "totalSessions": "Total Sessions",
     "totalSessionsYear": "Total Sessions {{year}}",
     "totalExpenses": "Total Expenses",
-    "netProfit": "Net Profit"
+    "totalExpensesYear": "Expenses {{year}}",
+    "netProfit": "Net Profit",
+    "netProfitYear": "Net Profit {{year}}"
   },
   "subtext": {
     "grossEarnings": "Commissions + Fixed Salaries",
@@ -59,6 +61,7 @@
   "filters": {
     "clinic": "Clinic",
     "allClinics": "All Clinics",
+    "allYear": "Full Year",
     "timeframe": "Timeframe",
     "insurance": "Insurance",
     "both": "Both",
@@ -70,7 +73,20 @@
     "exportReport": "Export Report",
     "selectFormat": "Select Format",
     "pdfDocument": "PDF Document",
-    "csvSpreadsheet": "CSV Spreadsheet"
+    "csvSpreadsheet": "Excel / CSV"
+  },
+  "export": {
+    "reportTitle": "DentStory Financial Report",
+    "reportingPeriod": "Reporting Period",
+    "generatedOn": "Generated On",
+    "summarySection": "Financial Summary",
+    "fixedSalaries": "Fixed Salaries",
+    "breakdownSection": "Clinic Breakdown",
+    "commissions": "Commissions",
+    "pdfSuccess": "PDF Report downloaded successfully!",
+    "pdfError": "Failed to generate PDF report.",
+    "csvSuccess": "CSV Report downloaded successfully!",
+    "csvError": "Failed to generate CSV report."
   },
   "emptyState": {
     "noActivity": "No activity detected in this period",

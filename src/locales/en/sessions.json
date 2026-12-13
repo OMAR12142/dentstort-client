@@ -51,11 +51,20 @@
     "onlyImagesAllowed": "Only JPG, PNG, and WebP images are allowed.",
     "maxImageSize": "Each image must be 5 MB or smaller.",
     "invalidImage": "Invalid image selected.",
-    "maxReached": "Already reached 5 images.",
-    "onlyAddedLimit": "Only added {{count}} more. Limit is 5 total.",
+    "maxReached": "Maximum of {{max}} photo(s) allowed on your current plan.",
+    "onlyAddedLimit": "Only added {{count}} more due to plan photo limit.",
     "selectPatient": "Please select a patient",
     "selectCategory": "Please select at least one treatment type",
-    "maxTotalExceeded": "Total images cannot exceed 5. Please remove some."
+    "maxTotalExceeded": "Total photos cannot exceed {{max}}. Please remove some.",
+    "nonNegativeAmount": "Amount cannot be negative.",
+    "paidExceedsCost": "Amount paid cannot exceed total cost."
+  },
+  "gates": {
+    "sessionsQuota": "{{current}} / {{limit}} Sessions"
+  },
+  "messages": {
+    "sessionDeleted": "Session deleted successfully",
+    "deleteFailed": "Failed to delete session"
   },
   "confirmZero": {
     "title": "Confirm Session Financials",
@@ -104,6 +113,7 @@
     "createError": "Failed to log session",
     "updateError": "Failed to update session",
     "conflictUpdate": "Session updated, but next appointment time was already booked!",
-    "conflictCreate": "Session saved, but next appointment time was already booked!"
+    "conflictCreate": "Session saved, but next appointment time was already booked!",
+    "saveFailed": "Failed to save session"
   }
 }

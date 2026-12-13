@@ -7,9 +7,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, X, ChevronLeft, ChevronRight,
   Share2, Check, Briefcase, User, ZoomIn, Columns2, EyeOff,
-  Image as ImageIcon, Loader2, Eye
+  Image as ImageIcon, Loader2, Eye, Lock
 } from 'lucide-react';
 import { usePublicPortfolio, usePublicCase } from '../../hooks/usePortfolio';
+import { usePlan } from '../../hooks/usePlan';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta';
 import { useThemeStore } from '../../store/themeStore';
 import { getPortfolioTheme } from '../../utils/portfolioTheme';
@@ -19,7 +20,7 @@ import BeforeAfterSlider from '../../components/portfolio/public/BeforeAfterSlid
 import PublicCaseCard from '../../components/portfolio/public/PublicCaseCard';
 import PublicCaseDetailSkeleton from '../../components/portfolio/public/PublicCaseDetailSkeleton';
 import CasePosterPreviewModal from '../../components/portfolio/CasePosterPreviewModal';
-import { formatDoctorDisplayName, getPhotoCaption } from '../../utils/portfolioFormatters';
+import { formatDoctorDisplayName, getPhotoCaption, translatePortfolioSpecialty } from '../../utils/portfolioFormatters';
 import { exportCasePoster } from '../../utils/exportCasePoster';
 
 function scrollToTopInstant() {
@@ -38,6 +39,8 @@ export default function PublicCaseDetailPage() {
   const isDark = useThemeStore((s) => s.isDark);
   const { t, i18n } = useTranslation('portfolio');
   const isArabic = i18n.language?.startsWith('ar');
+  const { can, openUpgradeModal } = usePlan();
+  const canDownloadPoster = can('allowPosterDownload');
 
   useEffect(() => {
     scrollToTopInstant();
@@ -140,6 +143,17 @@ export default function PublicCaseDetailPage() {
 
   const handleDownloadPoster = async () => {
     if (!caseData || isExportingPoster) return;
+    if (!canDownloadPoster) {
+      openUpgradeModal({
+        featureKey: 'allowPosterDownload',
+        title: t('cases.posterLockedTitle', 'Pro Poster Downloads'),
+        description: t(
+          'cases.posterLockedDesc',
+          'Upgrade to Dentist Pro to export high-resolution 4:5 social media posters.',
+        ),
+      });
+      return;
+    }
     setIsExportingPoster(true);
     try {
       const effectivePosterStyle =
@@ -211,7 +225,7 @@ export default function PublicCaseDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to={`/portfolio/${slug}`}
-              className={`inline-flex items-center gap-1.5 text-xs font-bold ${theme.textMuted} hover:opacity-100 transition-colors uppercase tracking-wider`}
+              className={`inline-flex items-center gap-1.5 text-xs font-bold ${theme.textMuted} hover:opacity-100 transition-colors ${!isArabic ? 'uppercase tracking-wider' : ''}`}
             >
               <ArrowLeft size={15} className={`${theme.accentText} rtl:rotate-180 shrink-0`} />
               <span className={`truncate ${theme.textPrimary}`}>
@@ -222,7 +236,7 @@ export default function PublicCaseDetailPage() {
               <button
                 type="button"
                 onClick={() => setPosterPreviewOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all shrink-0 cursor-pointer ${theme.secondaryBtn}`}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] font-bold ${!isArabic ? 'uppercase' : ''} transition-all shrink-0 cursor-pointer ${theme.secondaryBtn}`}
               >
                 <Eye size={12} className={theme.accentText} />
                 <span>{t('public.previewPoster', 'Preview Poster')}</span>
@@ -231,10 +245,12 @@ export default function PublicCaseDetailPage() {
                 type="button"
                 onClick={handleDownloadPoster}
                 disabled={isExportingPoster}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all shrink-0 cursor-pointer disabled:opacity-60 ${theme.secondaryBtn}`}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] font-bold ${!isArabic ? 'uppercase' : ''} transition-all shrink-0 cursor-pointer disabled:opacity-60 ${theme.secondaryBtn}`}
               >
                 {isExportingPoster ? (
                   <Loader2 size={12} className="animate-spin" />
+                ) : !canDownloadPoster ? (
+                  <Lock size={12} className="text-warning shrink-0" />
                 ) : (
                   <ImageIcon size={12} className={theme.accentText} />
                 )}
@@ -243,7 +259,7 @@ export default function PublicCaseDetailPage() {
               <button
                 type="button"
                 onClick={handleShare}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase transition-all shrink-0 cursor-pointer ${theme.primaryBtn}`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold ${!isArabic ? 'uppercase' : ''} transition-all shrink-0 cursor-pointer ${theme.primaryBtn}`}
               >
                 {copied ? <Check size={12} /> : <Share2 size={12} />}
                 <span>{copied ? t('public.shareLinked', 'Linked!') : t('public.share', 'Share')}</span>
@@ -258,14 +274,14 @@ export default function PublicCaseDetailPage() {
                 {treatmentTypes.map((type) => (
                   <span
                     key={type}
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider max-w-[180px] truncate ${theme.accentBadge}`}
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} max-w-[180px] truncate ${theme.accentBadge}`}
                   >
-                    {type}
+                    {translatePortfolioSpecialty(type, t)}
                   </span>
                 ))}
                 {caseData.category && (
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider max-w-[180px] truncate ${theme.elevatedBg}`}>
-                    {caseData.category}
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} max-w-[180px] truncate ${theme.elevatedBg}`}>
+                    {translatePortfolioSpecialty(caseData.category, t)}
                   </span>
                 )}
               </div>
@@ -448,7 +464,7 @@ export default function PublicCaseDetailPage() {
                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
                       {badgeLabel && (
                         <span
-                          className={`pointer-events-none absolute top-2 start-2 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow-sm ${
+                          className={`pointer-events-none absolute top-2 start-2 px-2 py-0.5 rounded-md text-[9px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} shadow-sm ${
                             isBefore
                               ? 'bg-black/75 text-white border border-white/15 backdrop-blur-sm'
                               : isAfter
@@ -479,7 +495,7 @@ export default function PublicCaseDetailPage() {
             </div>
           ) : (
             <div className={`py-12 text-center ${theme.cardBg} rounded-2xl`}>
-              <p className={`font-bold ${theme.textMuted} text-xs uppercase`}>
+              <p className={`font-bold ${theme.textMuted} text-xs ${!isArabic ? 'uppercase' : ''}`}>
                 {t('public.noCaseImages', 'No images found for this case')}
               </p>
             </div>
@@ -490,7 +506,7 @@ export default function PublicCaseDetailPage() {
         {caseData.description && (
           <section className={`${theme.cardBg} w-full p-4 sm:p-5 rounded-2xl relative overflow-hidden`}>
             <div className={`absolute top-0 start-0 w-1 h-full ${theme.accentBg}`} />
-            <h2 className={`text-[11px] font-bold ${theme.textMuted} uppercase tracking-wider mb-2`}>
+            <h2 className={`text-[11px] font-bold ${theme.textMuted} ${!isArabic ? 'uppercase tracking-wider' : ''} mb-2`}>
               {t('public.clinicalNotes', 'Clinical Notes')}
             </h2>
             <p className={`text-sm sm:text-base ${theme.textSecondary} leading-relaxed whitespace-pre-wrap break-words`}>
@@ -517,7 +533,7 @@ export default function PublicCaseDetailPage() {
             </div>
             <Link
               to={`/portfolio/${slug}`}
-              className={`text-xs font-bold ${theme.accentText} uppercase tracking-wider hover:opacity-75 transition-opacity inline-flex items-center justify-center gap-1.5`}
+              className={`text-xs font-bold ${theme.accentText} ${!isArabic ? 'uppercase tracking-wider' : ''} hover:opacity-75 transition-opacity inline-flex items-center justify-center gap-1.5`}
             >
               {t('public.viewFullPortfolio', 'View Full Portfolio')}{' '}
               <ChevronRight size={14} className="rtl:rotate-180" />
@@ -547,8 +563,8 @@ export default function PublicCaseDetailPage() {
                     />
                     {c.category && (
                       <div className="absolute top-2.5 start-2.5 max-w-[80%]">
-                        <span className={`inline-block px-2.5 py-0.5 ${theme.accentBadge} backdrop-blur-sm text-[9px] font-bold uppercase rounded-md shadow-sm truncate max-w-full`}>
-                          {c.category}
+                        <span className={`inline-block px-2.5 py-0.5 ${theme.accentBadge} backdrop-blur-sm text-[9px] font-bold ${!isArabic ? 'uppercase' : ''} rounded-md shadow-sm truncate max-w-full`}>
+                          {translatePortfolioSpecialty(c.category, t)}
                         </span>
                       </div>
                     )}

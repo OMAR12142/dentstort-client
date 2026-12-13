@@ -4,7 +4,8 @@
   "addClinic": "إضافة عيادة",
   "editClinic": "تعديل العيادة",
   "todaysShifts": "مناوبات اليوم",
-  "noClinicShiftsToday": "✨ لا توجد مناوبات عيادة اليوم. استمتع براحتك المستحقة!",
+  "inShiftNow": "مناوبة نشطة الآن",
+  "noClinicShiftsToday": "لا توجد مناوبات عيادة اليوم. استمتع براحتك المستحقة!",
   "noClinics": "لا توجد عيادات",
   "noClinicsDesc": "أضف أول عيادة للبدء",
   "emptyClinicsText": "لا توجد عيادات بعد. أضف أول عيادة للبدء.",
@@ -19,16 +20,22 @@
     "address": "العنوان",
     "addressPlaceholder": "١٢٣ الشارع الرئيسي، القاهرة",
     "commissionPercentage": "نسبة العمولة %",
+    "commissionSplit": "نسبة العيادة {{clinic}}% · نصيبك {{doctor}}%",
     "addFixedSalary": "إضافة راتب ثابت",
     "fixedSalary": "الراتب الثابت",
     "workingHours": "ساعات العمل",
     "amountEgp": "المبلغ (ج.م)",
     "salaryDay": "يوم القبض (١-٢٨)",
+    "salaryInvalidHint": "أدخل مبلغاً أكبر من 0 ويوم صرف بين 1 و 28.",
     "workingDays": "أيام العمل"
   },
   "actions": {
     "addDayShift": "إضافة يوم/مناوبة",
+    "duplicateShift": "تكرار المناوبة لليوم التالي",
     "addFixedSalary": "إضافة راتب ثابت",
+    "unlockFixedSalary": "افتح الراتب الثابت (Pro)",
+    "copyAddress": "نسخ العنوان",
+    "copied": "تم النسخ",
     "editClinic": "تعديل العيادة",
     "deleteClinic": "حذف العيادة",
     "removeShift": "حذف المناوبة",
@@ -36,7 +43,7 @@
     "saveClinic": "حفظ العيادة"
   },
   "messages": {
-    "noWorkingDays": "لم يتم إضافة أيام عمل بعد. انقر على \"إضافة يوم/شفت\" لتحديد ساعات عمل العيادة."
+    "noWorkingDays": "لم يتم إضافة أيام عمل بعد. انقر على \"إضافة يوم/مناوبة\" لتحديد ساعات عمل العيادة."
   },
   "days": {
     "saturday": "السبت",
@@ -52,7 +59,10 @@
     "commissionRequired": "العمولة مطلوبة",
     "commissionRange": "يجب أن تكون النسبة بين ٠ و ١٠٠",
     "validAmountRequired": "المبلغ يجب أن يكون أكبر من ٠",
-    "dayBetween1And28": "يجب أن يكون اليوم بين ١ و ٢٨"
+    "dayBetween1And28": "يجب أن يكون اليوم بين ١ و ٢٨",
+    "shiftTimeRequired": "وقت البدء والانتهاء مطلوبان",
+    "shiftEndAfterStart": "وقت الانتهاء يجب أن يكون بعد وقت البدء",
+    "shiftOverlap": "يتعارض التوقيت مع مناوبة أخرى في يوم {{day}}"
   },
   "form": {
     "name": "اسم العيادة",
@@ -83,7 +93,19 @@
   "delete": {
     "title": "حذف العيادة",
     "confirm": "هل أنت متأكد من حذف هذه العيادة؟ جميع البيانات المرتبطة ستبقى.",
-    "success": "تم حذف العيادة بنجاح"
+    "clinicConfirm": "هل أنت متأكد من حذف {{name}}؟ ستبقى السجلات المرتبطة محفوظة.",
+    "salaryTitle": "إزالة الراتب الثابت",
+    "salaryConfirm": "هل أنت متأكد من إزالة الراتب الثابت لعيادة {{name}}؟",
+    "success": "تم حذف العيادة بنجاح",
+    "error": "تعذّر حذف العيادة"
+  },
+  "fixedSalaryToast": {
+    "created": "تم حفظ الراتب الثابت بنجاح",
+    "createError": "تعذّر حفظ الراتب الثابت",
+    "updated": "تم تحديث الراتب الثابت بنجاح",
+    "updateError": "تعذّر تحديث الراتب الثابت",
+    "deleted": "تمت إزالة الراتب الثابت",
+    "deleteError": "تعذّر إزالة الراتب الثابت"
   },
   "toast": {
     "created": "تم إنشاء العيادة بنجاح",

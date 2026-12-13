@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
+import i18n from '../i18n';
 import {
   getPatientsApi,
   getPatientByIdApi,
@@ -26,7 +28,10 @@ export const useCreatePatient = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createPatientApi,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['patients'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['patients'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
+    },
   });
 };
 
@@ -45,11 +50,19 @@ export const useDeletePatient = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: deletePatientApi,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['patients'] }),
+    onSuccess: () => {
+      toast.success(i18n.t('patients:messages.patientDeleted'));
+      qc.invalidateQueries({ queryKey: ['patients'] });
+      qc.invalidateQueries({ queryKey: ['patient'] });
+      qc.invalidateQueries({ queryKey: ['appointments'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
+    },
     onError: (error) => {
-      alert(error.response?.data?.message || error.message || 'Failed to delete patient');
+      toast.error(
+        error.response?.data?.message || error.message || i18n.t('patients:messages.deleteFailed')
+      );
       console.error('Delete Patient Error:', error);
-    }
+    },
   });
 };
 
@@ -59,6 +72,7 @@ export const useBulkImportPatients = () => {
     mutationFn: bulkImportPatientsApi,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['patients'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
     },
   });
 };

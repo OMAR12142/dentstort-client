@@ -1,8 +1,8 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ open, onClose, title, children, size = 'md' }) {
+export default function Modal({ open, onClose, title, children, size = 'md', zIndexClass = 'z-[100]' }) {
   const widths = {
     sm: 'max-w-sm',
     md: 'max-w-lg',
@@ -23,9 +23,9 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className={`fixed inset-0 ${zIndexClass} flex items-end sm:items-center justify-center p-0 sm:p-4`}>
           {/* Backdrop */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -34,7 +34,7 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
           />
 
           {/* Panel */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, scale: 0.95, y: 50 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 50 }}
@@ -54,7 +54,7 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
             {/* Content */}
             <div className="p-4 sm:p-6">{children}</div>
-          </motion.div>
+          </Motion.div>
         </div>
       )}
     </AnimatePresence>

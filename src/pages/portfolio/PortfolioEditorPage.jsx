@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,21 +7,33 @@ import toast from 'react-hot-toast';
 import {
   Globe, GlobeLock, Eye, EyeOff, Share2, Copy, Plus, Pencil, Trash2, X, Upload, ArrowLeftRight, Images,
   Briefcase, Mail, Phone, MapPin, Clock, CheckCircle2, User, ExternalLink, Link2,
-  AlertCircle, Loader2, Image as ImageIcon, Check, ChevronLeft, ChevronRight, FileText, FileDown, Search,
-  Star, ArrowUpToLine, ArrowUpDown, Sparkles
+  AlertCircle, AlertTriangle, Loader2, Image as ImageIcon, Check, ChevronLeft, ChevronRight, FileText, FileDown, Search,
+  Star, ArrowUpToLine, ArrowUpDown, Sparkles, Lock, QrCode, ShieldCheck, ChevronDown, BookOpen, Presentation, Type, Crop
 } from 'lucide-react';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
+import Modal from '../../components/Modal';
 import SEO from '../../components/common/SEO';
 import SafeImage from '../../components/portfolio/SafeImage';
 import PortfolioEditorSkeleton, { MediaLibrarySkeleton } from '../../components/portfolio/PortfolioEditorSkeleton';
 import BrandedPortfolioCover from '../../components/portfolio/public/BrandedPortfolioCover';
 import { PORTFOLIO_COVER_THEMES, getCoverThemePreset } from '../../utils/portfolioCoverThemes';
-import { formatDoctorDisplayName } from '../../utils/portfolioFormatters';
+import { formatDoctorDisplayName, translatePortfolioSpecialty } from '../../utils/portfolioFormatters';
+import { PORTFOLIO_FONT_STYLES } from '../../utils/portfolioFonts';
 import { exportCasePoster } from '../../utils/exportCasePoster';
 import { exportPortfolioPdf } from '../../utils/exportPortfolioPdf';
+import { exportPortfolioJpeg } from '../../utils/exportPortfolioJpeg';
+import { exportPortfolioPptx } from '../../utils/exportPortfolioPptx';
 import CasePosterPreviewModal from '../../components/portfolio/CasePosterPreviewModal';
+import PortfolioShareQrModal from '../../components/portfolio/PortfolioShareQrModal';
+import PortfolioFlipbookModal from '../../components/portfolio/PortfolioFlipbookModal';
+import FeaturedVideoEditorCard from '../../components/portfolio/FeaturedVideoEditorCard';
+import ImageEditorModal from '../../components/common/ImageEditorModal';
+import StagedImageCard from '../../components/common/StagedImageCard';
 import { useAuthStore } from '../../store/authStore';
+import { usePlan } from '../../hooks/usePlan';
+import { CORE_VISIBILITY_KEYS } from '../../config/planCatalog';
+import { PlanLockPill, QuotaMeterPill } from '../../components/subscription/PlanTeaserGate';
 import api from '../../api/axios';
 import {
   useMyPortfolio,
@@ -54,24 +66,28 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 /**
- * Validate device-picked image files (MIME, 5 MB limit, remaining slots up to 8)
- * and upload valid files via the portfolio direct-upload mutation.
+ * Validate device-picked image files (MIME, 5 MB limit, plan-aware remaining slots)
+ * and return the bounded array ready for editing / uploading.
  */
-function handleDeviceCaseUpload({
+function validateDeviceCaseFiles({
   files,
   selectedImages,
-  uploadImages,
-  setSelectedImages,
-  setCoverImage,
+  maxImages = MAX_CASE_IMAGES,
+  onLimitReached,
   setError,
   t,
 }) {
-  if (!files.length) return;
+  if (!files.length) return [];
 
-  const remainingSlots = MAX_CASE_IMAGES - selectedImages.length;
+  const cap = Math.min(MAX_CASE_IMAGES, Math.max(1, Number(maxImages) || MAX_CASE_IMAGES));
+  const remainingSlots = cap - selectedImages.length;
   if (remainingSlots <= 0) {
-    setError(t('editor.maxImagesError', { max: MAX_CASE_IMAGES, defaultValue: `Maximum of ${MAX_CASE_IMAGES} images allowed per case.` }));
-    return;
+    if (cap < MAX_CASE_IMAGES && typeof onLimitReached === 'function') {
+      onLimitReached();
+      return [];
+    }
+    setError(t('editor.maxImagesError', { max: cap, defaultValue: `Maximum of ${cap} images allowed per case.` }));
+    return [];
   }
 
   const validFiles = [];
@@ -91,7 +107,7 @@ function handleDeviceCaseUpload({
 
   if (validFiles.length === 0) {
     setError([...new Set(reasons)].join(' ') || t('editor.noValidImagesError', 'No valid images selected.'));
-    return;
+    return [];
   }
 
   const toUpload = validFiles.slice(0, remainingSlots);
@@ -99,16 +115,33 @@ function handleDeviceCaseUpload({
     reasons.push(
       t('editor.partialUploadWarning', {
         remaining: remainingSlots,
-        max: MAX_CASE_IMAGES,
-        defaultValue: `Only uploading ${remainingSlots} image(s) to stay within the ${MAX_CASE_IMAGES}-image limit.`,
+        max: cap,
+        defaultValue: `Only uploading ${remainingSlots} image(s) to stay within the ${cap}-image limit.`,
       }),
     );
   }
 
-  const warningMsg = [...new Set(reasons)].join(' ');
-  setError(warningMsg);
+  setError([...new Set(reasons)].join(' '));
+  return toUpload;
+}
 
-  uploadImages(toUpload, {
+/**
+ * Upload validated (and optionally edited) image files via the portfolio direct-upload mutation.
+ */
+function uploadDeviceCaseFiles({
+  files,
+  maxImages = MAX_CASE_IMAGES,
+  uploadImages,
+  setSelectedImages,
+  setCoverImage,
+  setError,
+  onUploaded,
+  t,
+}) {
+  if (!files?.length) return;
+  const cap = Math.min(MAX_CASE_IMAGES, Math.max(1, Number(maxImages) || MAX_CASE_IMAGES));
+
+  uploadImages(files, {
     onSuccess: (res) => {
       const uploadedUrls = Array.isArray(res?.urls) ? res.urls : [];
       if (uploadedUrls.length === 0) {
@@ -118,13 +151,14 @@ function handleDeviceCaseUpload({
       setSelectedImages((prev) => {
         const merged = [...prev];
         for (const url of uploadedUrls) {
-          if (!merged.includes(url) && merged.length < MAX_CASE_IMAGES) {
+          if (!merged.includes(url) && merged.length < cap) {
             merged.push(url);
           }
         }
         setCoverImage((curr) => curr || merged[0] || '');
         return merged;
       });
+      onUploaded?.();
     },
     onError: (err) => {
       setError(err?.response?.data?.message || t('editor.uploadImagesError', 'Failed to upload images. Please try again.'));
@@ -132,10 +166,204 @@ function handleDeviceCaseUpload({
   });
 }
 
-function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, compact = false }) {
+/**
+ * Shared hook managing card-first staged device images with on-demand Crop/Edit
+ * and safe objectURL lifecycle cleanup for AddCaseModal & EditCaseModal.
+ */
+function useStagedCaseImages({
+  selectedImages,
+  maxCaseImages,
+  openUpgradeModal,
+  uploadImages,
+  setSelectedImages,
+  setCoverImage,
+  setError,
+  t,
+}) {
+  const [stagedItems, setStagedItems] = useState([]);
+  const [editingIndex, setEditingIndex] = useState(null);
+  const urlsRef = useRef(new Set());
+
+  useEffect(() => {
+    const urls = urlsRef.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, []);
+
+  const clearStagedItems = () => {
+    setStagedItems((prev) => {
+      prev.forEach((item) => {
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+          urlsRef.current.delete(item.previewUrl);
+        }
+      });
+      return [];
+    });
+  };
+
+  const handleFilesSelected = (pickedFiles) => {
+    const combinedSelected = [
+      ...selectedImages,
+      ...stagedItems.map((item) => item.previewUrl),
+    ];
+    const valid = validateDeviceCaseFiles({
+      files: pickedFiles,
+      selectedImages: combinedSelected,
+      maxImages: maxCaseImages,
+      onLimitReached: () =>
+        openUpgradeModal({
+          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+          triggerFeature: 'maxCaseImages',
+          quotaInfo: { current: combinedSelected.length, limit: maxCaseImages },
+        }),
+      setError,
+      t,
+    });
+    if (valid.length === 0) return;
+
+    const nextItems = valid.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      urlsRef.current.add(previewUrl);
+      return { file, previewUrl, isEdited: false };
+    });
+    setStagedItems((prev) => [...prev, ...nextItems]);
+  };
+
+  const handleRemoveStaged = (idx) => {
+    setStagedItems((prev) => {
+      const target = prev[idx];
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+        urlsRef.current.delete(target.previewUrl);
+      }
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const handleConfirmStagedEdit = (editedFiles) => {
+    const editedFile = editedFiles?.[0];
+    const targetIdx = editingIndex;
+    setEditingIndex(null);
+    if (targetIdx === null || !editedFile) return;
+
+    setStagedItems((prev) =>
+      prev.map((item, i) => {
+        if (i !== targetIdx) return item;
+        if (item.previewUrl) {
+          URL.revokeObjectURL(item.previewUrl);
+          urlsRef.current.delete(item.previewUrl);
+        }
+        const previewUrl = URL.createObjectURL(editedFile);
+        urlsRef.current.add(previewUrl);
+        return {
+          file: editedFile,
+          previewUrl,
+          isEdited: editedFile !== item.file,
+        };
+      }),
+    );
+  };
+
+  const handleUploadStaged = (onDone) => {
+    if (stagedItems.length === 0) {
+      onDone?.();
+      return;
+    }
+    uploadDeviceCaseFiles({
+      files: stagedItems.map((item) => item.file),
+      maxImages: maxCaseImages,
+      uploadImages,
+      setSelectedImages,
+      setCoverImage,
+      setError,
+      onUploaded: () => {
+        clearStagedItems();
+        onDone?.();
+      },
+      t,
+    });
+  };
+
+  return {
+    stagedItems,
+    editingIndex,
+    setEditingIndex,
+    handleFilesSelected,
+    handleRemoveStaged,
+    handleConfirmStagedEdit,
+    handleUploadStaged,
+  };
+}
+
+function StagedCasePhotosTray({ items, isUploading, onEdit, onRemove, onUploadAll }) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  if (!items || items.length === 0) return null;
+
+  return (
+    <div className="border-2 border-primary/30 rounded-2xl p-3 sm:p-4 bg-primary/5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-bold text-base-content">
+            {t('common:imageEditor.stagedTitle', {
+              count: items.length,
+              defaultValue: `Ready to Upload (${items.length})`,
+            })}
+          </p>
+          <p className="text-[11px] text-base-content/65">
+            {t('common:imageEditor.stagedHint', 'Tap Edit on any photo to crop, flip, or enhance before uploading.')}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={isUploading}
+          onClick={() => onUploadAll?.()}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-primary text-primary-content hover:bg-primary/90 shadow-md shadow-primary/20 transition-all cursor-pointer disabled:opacity-50"
+        >
+          {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+          <span>
+            {isUploading
+              ? t('editor.uploadingShort', 'Uploading...')
+              : t('common:imageEditor.uploadStagedBtn', {
+                  count: items.length,
+                  defaultValue: `Upload Selected (${items.length})`,
+                })}
+          </span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2.5">
+        {items.map((item, idx) => (
+          <StagedImageCard
+            key={item.previewUrl}
+            previewUrl={item.previewUrl}
+            isEdited={Boolean(item.isEdited)}
+            disabled={isUploading}
+            onEdit={() => onEdit(idx)}
+            onRemove={() => onRemove(idx)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DeviceImageUploadZone({
+  selectedCount,
+  maxImages = MAX_CASE_IMAGES,
+  isUploading,
+  onFilesSelected,
+  onUpgradeClick,
+  compact = false,
+}) {
   const { t } = useTranslation('portfolio');
-  const remaining = Math.max(0, MAX_CASE_IMAGES - selectedCount);
-  const disabled = isUploading || remaining === 0;
+  const cap = Math.min(MAX_CASE_IMAGES, Math.max(1, Number(maxImages) || MAX_CASE_IMAGES));
+  const remaining = Math.max(0, cap - selectedCount);
+  const atPlanCap = remaining === 0 && cap < MAX_CASE_IMAGES && typeof onUpgradeClick === 'function';
+  const disabled = isUploading || (remaining === 0 && !atPlanCap);
 
   const handleChange = (e) => {
     const picked = Array.from(e.target.files || []);
@@ -144,6 +372,37 @@ function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, co
       onFilesSelected(picked);
     }
   };
+
+  if (atPlanCap && !compact) {
+    return (
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-2 border-dashed border-warning/40 bg-warning/5 rounded-2xl p-4">
+        <div className="flex items-center gap-3 text-center sm:text-start">
+          <div className="w-10 h-10 rounded-xl bg-warning/15 text-warning border border-warning/30 flex items-center justify-center shrink-0">
+            <Lock size={18} />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-base-content">
+              {t('editor.maxPhotosReached', { max: cap, defaultValue: `Maximum of ${cap} photos reached` })}
+            </p>
+            <p className="text-[11px] text-base-content/65">
+              {t('cases.photoCapUpgradeHint', {
+                max: cap,
+                defaultValue: `Your current plan allows ${cap} photos per case. Upgrade to add more.`,
+              })}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onUpgradeClick}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-primary-content text-xs font-bold hover:bg-primary/90 transition-colors cursor-pointer shrink-0"
+        >
+          <Sparkles size={13} />
+          <span>{t('cases.unlockMorePhotos', 'Unlock More Photos')}</span>
+        </button>
+      </div>
+    );
+  }
 
   if (compact) {
     return (
@@ -187,14 +446,14 @@ function DeviceImageUploadZone({ selectedCount, isUploading, onFilesSelected, co
             {isUploading
               ? t('editor.uploadingFromDevice', 'Uploading photos from device...')
               : remaining === 0
-                ? t('editor.maxPhotosReached', { max: MAX_CASE_IMAGES, defaultValue: `Maximum of ${MAX_CASE_IMAGES} photos reached` })
+                ? t('editor.maxPhotosReached', { max: cap, defaultValue: `Maximum of ${cap} photos reached` })
                 : t('editor.uploadFromDeviceGallery', 'Upload from Device / Gallery')}
           </p>
-          <p className="text-[11px] text-base-content/60">
+          <p className="text-[11px] text-base-content/60 tabular-nums">
             {t('editor.caseImageRequirements', {
               remaining,
-              max: MAX_CASE_IMAGES,
-              defaultValue: `JPG, PNG, or WebP · Max 5 MB each · ${remaining} of ${MAX_CASE_IMAGES} slots remaining`,
+              max: cap,
+              defaultValue: `JPG, PNG, or WebP · Max 5 MB each · ${remaining} of ${cap} slots remaining`,
             })}
           </p>
         </div>
@@ -232,8 +491,23 @@ function buildStepLabelsArray(selectedImages = [], captionMap = {}) {
   return mapped.some(Boolean) ? mapped : [];
 }
 
-function PhotoCaptionControl({ value = '', onChange, t }) {
+function PhotoCaptionControl({ value = '', onChange, t, locked = false, onLockedClick = null }) {
   const [focused, setFocused] = useState(false);
+
+  if (locked) {
+    return (
+      <div className="p-1.5 bg-base-100 border-t border-neutral-light">
+        <button
+          type="button"
+          onClick={onLockedClick}
+          className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-base-200/80 hover:bg-primary/10 text-[10px] font-bold text-base-content/65 hover:text-primary border border-neutral-light cursor-pointer transition-colors"
+        >
+          <span className="truncate">{t('editor.optionalCaptionPlaceholder', 'Step caption')}</span>
+          <PlanLockPill requiredPlan="pro" />
+        </button>
+      </div>
+    );
+  }
   const quickChips = [
     t('editor.captionChipBefore', 'Before'),
     t('editor.captionChipAfter', 'After'),
@@ -336,7 +610,7 @@ const DEFAULT_VISIBILITY = Object.freeze({
   socialLinks: true,
 });
 
-function VisibilityToggle({ visible, onToggle, label }) {
+function VisibilityToggle({ visible, onToggle, label, locked = false }) {
   const { t } = useTranslation('portfolio');
   return (
     <button
@@ -344,9 +618,11 @@ function VisibilityToggle({ visible, onToggle, label }) {
       onClick={onToggle}
       aria-pressed={visible}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border cursor-pointer select-none shrink-0 ${
-        visible
-          ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
-          : 'bg-base-300 text-base-content/60 border-neutral-light hover:bg-base-200'
+        locked
+          ? 'bg-base-200 text-base-content/70 border-neutral-light hover:border-primary/40'
+          : visible
+            ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
+            : 'bg-base-300 text-base-content/60 border-neutral-light hover:bg-base-200'
       }`}
       title={
         visible
@@ -354,12 +630,15 @@ function VisibilityToggle({ visible, onToggle, label }) {
           : t('visibility.clickToShow', 'Hidden on public portfolio. Click to show.')
       }
     >
-      {visible ? (
+      {locked ? (
+        <Lock size={11} className="shrink-0 text-primary" />
+      ) : visible ? (
         <Eye size={13} className="shrink-0" />
       ) : (
         <EyeOff size={13} className="shrink-0 text-base-content/50" />
       )}
       <span>{label || (visible ? t('visibility.visible', 'Visible') : t('visibility.hidden', 'Hidden'))}</span>
+      {locked && <PlanLockPill requiredPlan="pro" />}
     </button>
   );
 }
@@ -372,6 +651,8 @@ function ProfileIdentityForm({
   onToggleVisibility,
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
+  const { can } = usePlan();
+  const canAllVisibility = can('allowAllVisibilityFlags');
   const [slugInput, setSlugInput] = useState(portfolio.slug || '');
   const [bio, setBio] = useState(portfolio.bio || '');
   const [yearsOfExperience, setYearsOfExperience] = useState(portfolio.yearsOfExperience || 0);
@@ -534,6 +815,7 @@ function ProfileIdentityForm({
               </label>
               <VisibilityToggle
                 visible={visibility?.yearsOfExperience !== false}
+                locked={!canAllVisibility}
                 onToggle={() => onToggleVisibility('yearsOfExperience')}
               />
             </div>
@@ -562,6 +844,7 @@ function ProfileIdentityForm({
               </label>
               <VisibilityToggle
                 visible={visibility?.specialties !== false}
+                locked={!canAllVisibility}
                 onToggle={() => onToggleVisibility('specialties')}
               />
             </div>
@@ -595,6 +878,7 @@ function ProfileIdentityForm({
               </label>
               <VisibilityToggle
                 visible={visibility?.email !== false}
+                locked={!canAllVisibility}
                 onToggle={() => onToggleVisibility('email')}
               />
             </div>
@@ -628,6 +912,7 @@ function ProfileIdentityForm({
                 />
                 <VisibilityToggle
                   visible={visibility?.phone !== false}
+                  locked={!canAllVisibility}
                   onToggle={() => onToggleVisibility('phone')}
                   label={`${t('visibility.callPrefix', 'Call')}: ${visibility?.phone !== false ? t('visibility.visible', 'Visible') : t('visibility.hidden', 'Hidden')}`}
                 />
@@ -688,6 +973,7 @@ function ProfileIdentityForm({
                 </label>
                 <VisibilityToggle
                   visible={visibility?.locationCard !== false}
+                  locked={!canAllVisibility}
                   onToggle={() => onToggleVisibility('locationCard')}
                 />
               </div>
@@ -721,6 +1007,7 @@ function ProfileIdentityForm({
               </div>
               <VisibilityToggle
                 visible={visibility?.casesCount !== false}
+                locked={!canAllVisibility}
                 onToggle={() => onToggleVisibility('casesCount')}
               />
             </div>
@@ -746,6 +1033,7 @@ function ProfileIdentityForm({
               </div>
               <VisibilityToggle
                 visible={visibility?.socialLinks !== false}
+                locked={!canAllVisibility}
                 onToggle={() => onToggleVisibility('socialLinks')}
               />
             </div>
@@ -898,9 +1186,29 @@ function MiniDentalIcon({ variant = 'tooth', className = 'w-5 h-5' }) {
 //  MAIN EDITOR PAGE
 // ════════════════════════════════════════════════
 export default function PortfolioEditorPage() {
-  const { t, i18n } = useTranslation('portfolio');
+  const { t, i18n } = useTranslation(['portfolio', 'subscription']);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [prefillCase, setPrefillCase] = useState(() => location.state?.prefillCase || null);
   const isArabic = i18n.language?.startsWith('ar');
   const user = useAuthStore((s) => s.user);
+  const { can, getLimit, limits, openUpgradeModal } = usePlan();
+  const canAllVisibility = can('allowAllVisibilityFlags');
+  const canCustomCover = can('allowCustomCover');
+  const canHideBranding = can('allowHideBranding');
+  const canCvUpload = can('allowCvUpload');
+  const canLookbookPdf = can('allowLookbookPdf');
+  const canJpegExport = can('allowJpegExport');
+  const canPptxExport = can('allowPptxExport');
+  const canFlipbook = can('allowFlipbook');
+  const canCustomFont = can('allowCustomFont');
+  const canPosterDownload = can('allowPosterDownload');
+  const canPinAndCaption = can('allowCaseCaptionsAndPinning');
+  const canPortfolioVideo = can('allowPortfolioVideo');
+  const allowedCoverThemes = limits.allowedCoverThemes || ['clinical-blue'];
+  const allowedShowcaseStyles = limits.allowedShowcaseStyles || ['classic'];
+  const maxPublishedCases = getLimit('maxPublishedCases');
+  const maxCaseImagesLimit = getLimit('maxCaseImages') || MAX_CASE_IMAGES;
   const [page, setPage] = useState(1);
   const limit = 12;
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -948,6 +1256,13 @@ export default function PortfolioEditorPage() {
   };
 
   const handleToggleVisibility = (key) => {
+    if (!CORE_VISIBILITY_KEYS.has(key) && !canAllVisibility) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowAllVisibilityFlags',
+      });
+      return;
+    }
     const nextVal = visibility[key] === false;
     const updated = {
       ...visibility,
@@ -977,6 +1292,35 @@ export default function PortfolioEditorPage() {
   };
 
   const handleShowAllVisibility = () => {
+    if (!canAllVisibility) {
+      const hasHiddenCore = Array.from(CORE_VISIBILITY_KEYS).some((k) => visibility[k] === false);
+      if (!hasHiddenCore) {
+        openUpgradeModal({
+          defaultPlan: 'pro',
+          triggerFeature: 'allowAllVisibilityFlags',
+        });
+        return;
+      }
+      const coreVisible = {
+        ...visibility,
+        clinicInfo: true,
+        bio: true,
+        whatsapp: true,
+      };
+      setLocalVisibility({ clinicInfo: true, bio: true, whatsapp: true });
+      updateVisibilityMutation(coreVisible, {
+        onSuccess: () => {
+          setLocalVisibility({});
+          toast.success(t('visibility.allShownToast', 'All public fields are now visible'));
+        },
+        onError: () => {
+          setLocalVisibility({});
+          toast.error(t('visibility.updateError', 'Failed to update visibility'));
+        },
+      });
+      return;
+    }
+
     const allVisible = {
       clinicInfo: true,
       yearsOfExperience: true,
@@ -1008,19 +1352,43 @@ export default function PortfolioEditorPage() {
   const featuredCasesCount = (portfolio?.publishedCases || []).filter((c) => c.isFeatured).length;
 
   // Modal states
-  const [addCaseModal, setAddCaseModal] = useState(false);
+  const [addCaseModal, setAddCaseModal] = useState(() => Boolean(location.state?.prefillCase));
   const [editCaseModal, setEditCaseModal] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [shareQrModalOpen, setShareQrModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Cover feedback state
   const [coverError, setCoverError] = useState('');
   const [coverSaved, setCoverSaved] = useState(false);
+  const [stagedCover, setStagedCover] = useState(null);
+  const [isCoverEditorOpen, setIsCoverEditorOpen] = useState(false);
+  const stagedCoverUrlRef = useRef('');
+
+  useEffect(() => {
+    return () => {
+      if (stagedCoverUrlRef.current) {
+        URL.revokeObjectURL(stagedCoverUrlRef.current);
+        stagedCoverUrlRef.current = '';
+      }
+    };
+  }, []);
 
   // CV feedback state
   const [cvError, setCvError] = useState('');
   const [cvSaved, setCvSaved] = useState(false);
   const [isPreviewingCv, setIsPreviewingCv] = useState(false);
+  const [cvPreviewUrl, setCvPreviewUrl] = useState('');
+  const cvPreviewUrlRef = useRef('');
+
+  useEffect(() => {
+    return () => {
+      if (cvPreviewUrlRef.current) {
+        URL.revokeObjectURL(cvPreviewUrlRef.current);
+        cvPreviewUrlRef.current = '';
+      }
+    };
+  }, []);
 
   // Showcase Style feedback state
   const [styleSaved, setStyleSaved] = useState(false);
@@ -1028,11 +1396,33 @@ export default function PortfolioEditorPage() {
   const [posterExportingCaseId, setPosterExportingCaseId] = useState(null);
   const [posterPreviewCase, setPosterPreviewCase] = useState(null);
   const [posterPreviewStyleOverride, setPosterPreviewStyleOverride] = useState(null);
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [pdfProgress, setPdfProgress] = useState(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef(null);
+  const [exportFormat, setExportFormat] = useState(null);
+  const [exportProgress, setExportProgress] = useState(null);
+  const [flipbookOpen, setFlipbookOpen] = useState(false);
+  const [flipbookCases, setFlipbookCases] = useState(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handleOutsideClick = (e) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setExportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [exportMenuOpen]);
 
   // Tab state
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'cases'
+  const [activeTab, setActiveTab] = useState(() => (location.state?.prefillCase ? 'cases' : 'profile')); // 'profile' | 'cases'
 
   // Claimed portfolio data from Landing Page Hero
   const [claimedData] = useState(() => {
@@ -1072,7 +1462,7 @@ export default function PortfolioEditorPage() {
           'Link copied! Remember to click "Go Live Now" before patients can view your portfolio.',
         ),
         {
-          icon: '⚠️',
+          icon: <AlertTriangle size={16} className="text-warning shrink-0" />,
           duration: 4500,
         },
       );
@@ -1084,22 +1474,59 @@ export default function PortfolioEditorPage() {
     setTimeout(() => setCoverSaved(false), 2500);
   };
 
+  const clearStagedCover = () => {
+    if (stagedCoverUrlRef.current) {
+      URL.revokeObjectURL(stagedCoverUrlRef.current);
+      stagedCoverUrlRef.current = '';
+    }
+    setStagedCover(null);
+  };
+
   const handleCoverFileSelect = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setCoverError('');
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setCoverError('Only JPG, PNG, and WebP images are allowed.');
+      setCoverError(t('editor.allowedImageTypesError', 'Only JPG, PNG, and WebP images are allowed.'));
       return;
     }
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      setCoverError('Cover photo must be 5 MB or smaller.');
+      setCoverError(t('editor.coverSizeLimitError', 'Cover photo must be 5 MB or smaller.'));
       return;
     }
-    uploadCoverPhoto(file, {
-      onSuccess: () => flashCoverSaved(),
-      onError: (err) => setCoverError(err?.response?.data?.message || 'Failed to upload cover photo.'),
+    clearStagedCover();
+    const previewUrl = URL.createObjectURL(file);
+    stagedCoverUrlRef.current = previewUrl;
+    setStagedCover({ file, previewUrl, isEdited: false });
+  };
+
+  const handleConfirmCoverEdit = (editedFiles) => {
+    const file = editedFiles?.[0];
+    setIsCoverEditorOpen(false);
+    if (!file || !stagedCover) return;
+    if (stagedCoverUrlRef.current) {
+      URL.revokeObjectURL(stagedCoverUrlRef.current);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    stagedCoverUrlRef.current = previewUrl;
+    setStagedCover({
+      file,
+      previewUrl,
+      isEdited: file !== stagedCover.file,
+    });
+  };
+
+  const handleSaveStagedCover = () => {
+    if (!stagedCover?.file || isUploadingCover) return;
+    setCoverError('');
+    uploadCoverPhoto(stagedCover.file, {
+      onSuccess: () => {
+        clearStagedCover();
+        flashCoverSaved();
+      },
+      onError: (err) =>
+        setCoverError(err?.response?.data?.message || t('editor.coverUploadError', 'Failed to upload cover photo.')),
     });
   };
 
@@ -1107,15 +1534,59 @@ export default function PortfolioEditorPage() {
     setCoverError('');
     updatePortfolio({ coverPhoto: null }, {
       onSuccess: () => flashCoverSaved(),
-      onError: (err) => setCoverError(err?.response?.data?.message || 'Failed to remove cover photo.'),
+      onError: (err) =>
+        setCoverError(err?.response?.data?.message || t('editor.coverRemoveError', 'Failed to remove cover photo.')),
     });
   };
 
   const handleSelectCoverTheme = (themeId) => {
+    if (!allowedCoverThemes.includes(themeId)) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowedCoverThemes',
+      });
+      return;
+    }
     setCoverError('');
     updatePortfolio({ coverTheme: themeId }, {
       onSuccess: () => flashCoverSaved(),
-      onError: (err) => setCoverError(err?.response?.data?.message || 'Failed to update cover theme.'),
+      onError: (err) =>
+        setCoverError(err?.response?.data?.message || t('editor.coverThemeError', 'Failed to update cover theme.')),
+    });
+  };
+
+  const handleToggleHideBranding = () => {
+    if (!canHideBranding) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowHideBranding',
+      });
+      return;
+    }
+    updatePortfolio({ hideBranding: !portfolio?.hideBranding }, {
+      onSuccess: () => flashCoverSaved(),
+      onError: (err) =>
+        setCoverError(
+          err?.response?.data?.message || t('editor.brandingVisibilityError', 'Failed to update branding visibility.'),
+        ),
+    });
+  };
+
+  const handleSelectFontStyle = (fontId) => {
+    if (!canCustomFont && fontId !== 'modern') {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowCustomFont',
+      });
+      return;
+    }
+    setCoverError('');
+    updatePortfolio({ fontStyle: fontId }, {
+      onSuccess: () => flashCoverSaved(),
+      onError: (err) =>
+        setCoverError(
+          err?.response?.data?.message || t('fonts.updateError', 'Failed to update typography style.'),
+        ),
     });
   };
 
@@ -1126,13 +1597,20 @@ export default function PortfolioEditorPage() {
   };
 
   const handleSelectShowcaseStyle = (styleId) => {
+    if (!allowedShowcaseStyles.includes(styleId)) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowedShowcaseStyles',
+      });
+      return;
+    }
     updateShowcaseStyle(styleId, {
       onSuccess: () => {
         flashStyleSaved();
         toast.success(t('editor.savedSuccess', 'Saved Successfully'));
       },
       onError: (err) => {
-        toast.error(err?.response?.data?.message || 'Failed to update showcase style.');
+        toast.error(err?.response?.data?.message || t('editor.styleUpdateError', 'Failed to update showcase style.'));
       },
     });
   };
@@ -1164,6 +1642,13 @@ export default function PortfolioEditorPage() {
   };
 
   const handleDownloadCasePoster = async (c) => {
+    if (!canPosterDownload) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowPosterDownload',
+      });
+      return;
+    }
     if (posterExportingCaseId) return;
     setPosterExportingCaseId(c._id);
     try {
@@ -1174,7 +1659,7 @@ export default function PortfolioEditorPage() {
 
       await exportCasePoster({
         caseData: c,
-        dentistName: user?.name ? formatDoctorDisplayName(user.name) : 'Dentist',
+        dentistName: user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist',
         clinicName: portfolio?.clinicName || '',
         style: effectiveStyle,
         isArabic,
@@ -1188,56 +1673,114 @@ export default function PortfolioEditorPage() {
     }
   };
 
-  const handleDownloadPortfolioPdf = async () => {
-    if (isExportingPdf || !portfolio) return;
-    setIsExportingPdf(true);
-    setPdfProgress(null);
-    try {
-      const publishedInMemory = (portfolio?.publishedCases || []).filter(
-        (c) => c?.isPublished !== false,
-      );
-      let exportCases = publishedInMemory;
-      let resolvedTotalCount = totalAllCases;
+  const loadAllPortfolioCasesForExport = async () => {
+    const publishedInMemory = (portfolio?.publishedCases || []).filter(
+      (c) => c?.isPublished !== false,
+    );
+    let exportCases = publishedInMemory;
+    let resolvedTotalCount = totalAllCases;
 
-      if (
-        portfolio?.slug &&
-        publishedInMemory.length < 40 &&
-        totalAllCases > publishedInMemory.length
-      ) {
-        const res = await api.get(
-          `/api/portfolio/public/${encodeURIComponent(portfolio.slug)}?page=1&limit=40`,
-        );
-        const fetched = (res?.data?.cases || []).filter((c) => c?.isPublished !== false);
-        if (fetched.length > 0) {
-          exportCases = fetched;
-        }
-        if (typeof res?.data?.pagination?.totalItems === 'number') {
-          resolvedTotalCount = res.data.pagination.totalItems;
-        }
+    if (
+      portfolio?.slug &&
+      publishedInMemory.length < 40 &&
+      totalAllCases > publishedInMemory.length
+    ) {
+      const res = await api.get(
+        `/api/portfolio/public/${encodeURIComponent(portfolio.slug)}?page=1&limit=40`,
+      );
+      const fetched = (res?.data?.cases || []).filter((c) => c?.isPublished !== false);
+      if (fetched.length > 0) {
+        exportCases = fetched;
+      }
+      if (typeof res?.data?.pagination?.totalItems === 'number') {
+        resolvedTotalCount = res.data.pagination.totalItems;
+      }
+    }
+
+    const payloadPortfolio = {
+      ...portfolio,
+      visibility,
+      dentist: portfolio?.dentist || {
+        name: user?.name || '',
+        profilePhoto: user?.profilePhoto || null,
+      },
+    };
+
+    return { payloadPortfolio, exportCases, resolvedTotalCount };
+  };
+
+  const handleExportFormat = async (format) => {
+    setExportMenuOpen(false);
+    if (format === 'pdf' && !canLookbookPdf) {
+      openUpgradeModal({ defaultPlan: 'pro', triggerFeature: 'allowLookbookPdf' });
+      return;
+    }
+    if (format === 'jpeg' && !canJpegExport) {
+      openUpgradeModal({ defaultPlan: 'pro', triggerFeature: 'allowJpegExport' });
+      return;
+    }
+    if (format === 'pptx' && !canPptxExport) {
+      openUpgradeModal({ defaultPlan: 'elite', triggerFeature: 'allowPptxExport' });
+      return;
+    }
+    if (format === 'flipbook' && !canFlipbook) {
+      openUpgradeModal({ defaultPlan: 'elite', triggerFeature: 'allowFlipbook' });
+      return;
+    }
+    if (exportFormat || !portfolio) return;
+
+    setExportFormat(format);
+    setExportProgress(null);
+    try {
+      const { payloadPortfolio, exportCases, resolvedTotalCount } =
+        await loadAllPortfolioCasesForExport();
+
+      if (format === 'flipbook') {
+        setFlipbookCases(exportCases);
+        setFlipbookOpen(true);
+        return;
       }
 
-      await exportPortfolioPdf({
-        portfolio: {
-          ...portfolio,
-          visibility,
-          dentist: portfolio?.dentist || {
-            name: user?.name || '',
-            profilePhoto: user?.profilePhoto || null,
-          },
-        },
-        cases: exportCases,
-        totalCasesCount: resolvedTotalCount,
-        slug: portfolio?.slug,
-        isArabic,
-        onProgress: (progress) => setPdfProgress(progress),
-      });
-      toast.success(t('editor.pdfExported', 'Portfolio PDF exported!'));
+      if (format === 'pdf') {
+        await exportPortfolioPdf({
+          portfolio: payloadPortfolio,
+          cases: exportCases,
+          totalCasesCount: resolvedTotalCount,
+          slug: portfolio?.slug,
+          isArabic,
+          onProgress: (progress) => setExportProgress(progress),
+        });
+        toast.success(t('editor.pdfExported', 'Portfolio PDF exported!'));
+      } else if (format === 'jpeg') {
+        await exportPortfolioJpeg({
+          portfolio: payloadPortfolio,
+          cases: exportCases,
+          totalCasesCount: resolvedTotalCount,
+          slug: portfolio?.slug,
+          isArabic,
+          onProgress: (progress) => setExportProgress(progress),
+        });
+        toast.success(t('exports.jpegSuccess', 'JPEG Image Pack exported!'));
+      } else if (format === 'pptx') {
+        await exportPortfolioPptx({
+          portfolio: payloadPortfolio,
+          cases: exportCases,
+          slug: portfolio?.slug,
+          isArabic,
+          onProgress: (progress) => setExportProgress(progress),
+        });
+        toast.success(t('exports.pptxSuccess', 'PowerPoint source exported!'));
+      }
     } catch (err) {
-      console.error('Error generating portfolio PDF:', err);
-      toast.error(t('editor.pdfFailed', 'Failed to generate portfolio PDF.'));
+      console.error(`Error exporting portfolio (${format}):`, err);
+      toast.error(
+        format === 'pdf'
+          ? t('editor.pdfFailed', 'Failed to generate portfolio PDF.')
+          : t('exports.exportFailed', 'Failed to generate portfolio export.'),
+      );
     } finally {
-      setIsExportingPdf(false);
-      setPdfProgress(null);
+      setExportFormat(null);
+      setExportProgress(null);
     }
   };
 
@@ -1280,36 +1823,33 @@ export default function PortfolioEditorPage() {
         toast.success(t('editor.savedSuccess', 'CV removed successfully'));
       },
       onError: (err) => {
-        const msg = err?.response?.data?.message || 'Failed to remove CV.';
+        const msg = err?.response?.data?.message || t('editor.cvRemoveFailed', 'Failed to remove CV.');
         setCvError(msg);
         toast.error(msg);
       },
     });
   };
 
-  const handlePreviewCv = async () => {
-    if (!portfolio?.cvUrl) return;
-    const previewTab = window.open('about:blank', '_blank');
-    if (previewTab) {
-      try {
-        previewTab.document.title = t('editor.loadingPreview', 'Loading preview...');
-      } catch {
-        // ignore cross-origin error
-      }
+  const handleCloseCvPreview = () => {
+    if (cvPreviewUrlRef.current) {
+      URL.revokeObjectURL(cvPreviewUrlRef.current);
+      cvPreviewUrlRef.current = '';
     }
+    setCvPreviewUrl('');
+  };
+
+  const handlePreviewCv = async () => {
+    if (!portfolio?.cvUrl || isPreviewingCv) return;
     try {
       setIsPreviewingCv(true);
       const res = await api.get('/api/portfolio/me/cv/preview', { responseType: 'blob' });
       const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      if (previewTab && !previewTab.closed) {
-        previewTab.location.href = blobUrl;
-      } else {
-        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      if (cvPreviewUrlRef.current) {
+        URL.revokeObjectURL(cvPreviewUrlRef.current);
       }
+      cvPreviewUrlRef.current = blobUrl;
+      setCvPreviewUrl(blobUrl);
     } catch (err) {
-      if (previewTab && !previewTab.closed) {
-        previewTab.close();
-      }
       console.error('CV Preview error:', err);
       toast.error(t('editor.cvPreviewError', 'Failed to load CV preview.'));
     } finally {
@@ -1325,6 +1865,13 @@ export default function PortfolioEditorPage() {
   const [directRankInput, setDirectRankInput] = useState('');
 
   const handleReorder = (caseId, direction) => {
+    if (!canPinAndCaption) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowCaseCaptionsAndPinning',
+      });
+      return;
+    }
     reorderCase(
       { caseId, direction },
       {
@@ -1332,13 +1879,20 @@ export default function PortfolioEditorPage() {
           toast.success(t('toast.caseReordered', 'Cases reordered successfully'));
         },
         onError: (err) => {
-          toast.error(err?.response?.data?.message || 'Failed to reorder cases');
+          toast.error(err?.response?.data?.message || t('cases.reorderError', 'Failed to reorder cases'));
         },
       }
     );
   };
 
   const handleToggleFeatured = (caseId, isFeatured) => {
+    if (!canPinAndCaption) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowCaseCaptionsAndPinning',
+      });
+      return;
+    }
     toggleFeaturedMutation(
       { caseId, isFeatured },
       {
@@ -1350,13 +1904,20 @@ export default function PortfolioEditorPage() {
           );
         },
         onError: (err) => {
-          toast.error(err?.response?.data?.message || 'Failed to update featured status');
+          toast.error(err?.response?.data?.message || t('cases.featureUpdateError', 'Failed to update featured status'));
         },
       }
     );
   };
 
   const handleMovePosition = (caseId, targetPosition) => {
+    if (!canPinAndCaption) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowCaseCaptionsAndPinning',
+      });
+      return;
+    }
     const pos = parseInt(targetPosition, 10);
     if (isNaN(pos) || pos < 1) {
       toast.error(t('editor.rankInvalidToast', 'Please enter a valid rank position.'));
@@ -1483,8 +2044,10 @@ export default function PortfolioEditorPage() {
       <SEO title={t('editor.title', 'Portfolio Editor')} noindex />
 
       {/* ── 1. Identity Dashboard Header ── */}
-      <div className="bg-base-200 border border-neutral-light shadow-sm rounded-2xl p-4 sm:p-6 overflow-hidden relative">
-        <div className="absolute top-0 end-0 w-64 h-64 bg-primary/5 rounded-full -me-32 -mt-32 pointer-events-none" />
+      <div className="bg-base-200 border border-neutral-light shadow-sm rounded-2xl p-4 sm:p-6 relative z-30">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <div className="absolute top-0 end-0 w-64 h-64 bg-primary/5 rounded-full -me-32 -mt-32" />
+        </div>
 
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -1586,23 +2149,145 @@ export default function PortfolioEditorPage() {
               </button>
               <button
                 type="button"
-                disabled={isExportingPdf}
-                onClick={handleDownloadPortfolioPdf}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                onClick={() => setShareQrModalOpen(true)}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all cursor-pointer whitespace-nowrap"
+                title={t('shareQr.title', 'Share & Reception QR Code')}
               >
-                {isExportingPdf ? (
-                  <Loader2 size={16} className="animate-spin shrink-0 text-primary" />
-                ) : (
-                  <FileDown size={16} className="shrink-0 text-primary" />
-                )}
-                <span>
-                  {isExportingPdf
-                    ? `${t('editor.exportingPdf', 'Generating PDF...')}${
-                        pdfProgress ? ` (${pdfProgress.current}/${pdfProgress.total})` : ''
-                      }`
-                    : t('editor.downloadPortfolioPdf', 'Download Portfolio PDF')}
-                </span>
+                <QrCode size={16} className="text-primary shrink-0" />
+                <span>{t('shareQr.btnLabel', 'QR Code')}</span>
               </button>
+              <div className="relative z-30 flex-1 sm:flex-none" ref={exportMenuRef}>
+                <button
+                  type="button"
+                  disabled={Boolean(exportFormat)}
+                  onClick={() => setExportMenuOpen((prev) => !prev)}
+                  aria-expanded={exportMenuOpen}
+                  aria-haspopup="menu"
+                  className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  {exportFormat ? (
+                    <Loader2 size={16} className="animate-spin shrink-0 text-primary" />
+                  ) : (
+                    <FileDown size={16} className="shrink-0 text-primary" />
+                  )}
+                  <span>
+                    {exportFormat
+                      ? `${t('exports.generating', 'Exporting...')}${
+                          exportProgress ? ` (${exportProgress.current}/${exportProgress.total})` : ''
+                        }`
+                      : t('exports.menuBtn', 'Export & Formats')}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`shrink-0 transition-transform duration-200 ${exportMenuOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {exportMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                      transition={{ duration: 0.16 }}
+                      role="menu"
+                      className="absolute end-0 mt-2 w-64 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-base-200 border border-neutral-light shadow-2xl z-50 p-1.5 space-y-1"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportFormat('pdf')}
+                        className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl text-start hover:bg-base-100 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                            <FileDown size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-base-content truncate">
+                              {t('exports.pdfTitle', 'Lookbook PDF (.pdf)')}
+                            </p>
+                            <p className="text-[11px] text-base-content/60 truncate">
+                              {t('exports.pdfDesc', 'Multi-page A4 print & WhatsApp brochure')}
+                            </p>
+                          </div>
+                        </div>
+                        {!canLookbookPdf && <PlanLockPill requiredPlan="pro" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportFormat('jpeg')}
+                        className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl text-start hover:bg-base-100 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-info/10 text-info flex items-center justify-center shrink-0">
+                            <Images size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-base-content truncate">
+                              {t('exports.jpegTitle', 'JPEG Image Pack (.zip)')}
+                            </p>
+                            <p className="text-[11px] text-base-content/60 truncate">
+                              {t('exports.jpegDesc', 'High-DPI pages ready for social & WhatsApp')}
+                            </p>
+                          </div>
+                        </div>
+                        {!canJpegExport && <PlanLockPill requiredPlan="pro" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportFormat('pptx')}
+                        className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl text-start hover:bg-base-100 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-warning/15 text-warning flex items-center justify-center shrink-0">
+                            <Presentation size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-base-content truncate">
+                              {t('exports.pptxTitle', 'PowerPoint Source (.pptx)')}
+                            </p>
+                            <p className="text-[11px] text-base-content/60 truncate">
+                              {t('exports.pptxDesc', 'Editable 16:9 clinical lecture deck')}
+                            </p>
+                          </div>
+                        </div>
+                        {!canPptxExport && <PlanLockPill requiredPlan="elite" />}
+                      </button>
+
+                      <div className="border-t border-neutral-light my-1" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportFormat('flipbook')}
+                        className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl text-start hover:bg-base-100 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-success/10 text-success flex items-center justify-center shrink-0">
+                            <BookOpen size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-base-content truncate">
+                              {t('exports.flipbookTitle', 'Interactive Online Flipbook')}
+                            </p>
+                            <p className="text-[11px] text-base-content/60 truncate">
+                              {canFlipbook
+                                ? t('exports.flipbookDescActive', 'Live on your public portfolio')
+                                : t('exports.flipbookDescPreview', 'Preview reader · Elite unlocks public link')}
+                            </p>
+                          </div>
+                        </div>
+                        {!canFlipbook && <PlanLockPill requiredPlan="elite" />}
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </div>
         </div>
@@ -1878,7 +2563,7 @@ export default function PortfolioEditorPage() {
 
                   {/* Live Branded DentStory Cover Preview */}
                   <BrandedPortfolioCover
-                    coverPhoto={portfolio.coverPhoto}
+                    coverPhoto={stagedCover ? { url: stagedCover.previewUrl } : portfolio.coverPhoto}
                     coverTheme={activeCoverTheme}
                     alt={t('editor.coverAppearanceTitle', 'Profile cover preview')}
                     className="w-full h-36 sm:h-44 rounded-2xl"
@@ -1888,39 +2573,127 @@ export default function PortfolioEditorPage() {
                   >
                     <span
                       className={`absolute bottom-3 start-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border ${
-                        !hasCustomCover && activePreset.isLightSurface
+                        !hasCustomCover && !stagedCover && activePreset.isLightSurface
                           ? 'bg-base-100/85 text-base-content border-neutral-light dark:bg-white/15 dark:text-white dark:border-white/20'
                           : 'bg-black/45 text-white border-white/15'
                       }`}
                     >
-                      {hasCustomCover ? t('editor.customCoverBadge', 'Custom Cover Photo') : activePreset.name}
+                      {stagedCover
+                        ? stagedCover.isEdited
+                          ? t('common:imageEditor.editedBadge', 'Edited')
+                          : t('common:imageEditor.previewBadge', 'Preview')
+                        : hasCustomCover
+                          ? t('editor.customCoverBadge', 'Custom Cover Photo')
+                          : activePreset.name}
                     </span>
                   </BrandedPortfolioCover>
+
+                  {/* Staged Cover Controls Card */}
+                  {stagedCover && (
+                    <div className="p-3 rounded-xl border border-primary/35 bg-primary/5 flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-16 h-9 rounded-lg overflow-hidden border border-primary/30 bg-base-200 shrink-0">
+                          <img
+                            src={stagedCover.previewUrl}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-base-content truncate max-w-[180px]">
+                              {stagedCover.file.name}
+                            </span>
+                            {stagedCover.isEdited && (
+                              <span className="px-1.5 py-0.5 rounded bg-success text-white text-[9px] font-bold">
+                                {t('common:imageEditor.editedBadge', 'Edited')}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-base-content/60">
+                            {t('common:imageEditor.coverStagedHint', 'Crop/adjust or save your cover photo')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isUploadingCover}
+                          onClick={() => setIsCoverEditorOpen(true)}
+                          title={t('common:imageEditor.editPhoto', 'Edit & Crop')}
+                          aria-label={t('common:imageEditor.editPhoto', 'Edit & Crop')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 transition-colors cursor-pointer"
+                        >
+                          <Crop size={13} className="text-primary" />
+                          <span>{t('common:imageEditor.editPhoto', 'Edit & Crop')}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isUploadingCover}
+                          onClick={handleSaveStagedCover}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-primary text-primary-content hover:bg-primary/90 shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          {isUploadingCover ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                          <span>{t('common:imageEditor.saveCoverBtn', 'Save Cover')}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isUploadingCover}
+                          onClick={clearStagedCover}
+                          title={t('common:actions.cancel', 'Cancel')}
+                          aria-label={t('common:actions.cancel', 'Cancel')}
+                          className="p-1.5 rounded-xl bg-base-100 text-base-content/70 border border-neutral-light hover:text-error hover:border-error/40 transition-colors cursor-pointer"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Upload / Remove Cover Controls */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <label
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
-                          isUploadingCover
-                            ? 'opacity-60 cursor-not-allowed bg-base-100 text-base-content/60 border-neutral-light'
-                            : 'cursor-pointer bg-primary text-primary-content border-primary hover:bg-primary/90 shadow-md shadow-primary/20'
-                        }`}
-                      >
-                        {isUploadingCover ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                        <span>
-                          {isUploadingCover
-                            ? t('editor.uploadingCover', 'Uploading Cover...')
-                            : t('editor.uploadCoverPhoto', 'Upload Cover Photo')}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          disabled={isUploadingCover}
-                          className="hidden"
-                          onChange={handleCoverFileSelect}
-                        />
-                      </label>
+                      {!canCustomCover ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openUpgradeModal({
+                              defaultPlan: 'pro',
+                              triggerFeature: 'allowCustomCover',
+                            })
+                          }
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 transition-all cursor-pointer"
+                        >
+                          <Upload size={15} className="text-primary" />
+                          <span>{t('editor.uploadCoverPhoto', 'Upload Cover Photo')}</span>
+                          <PlanLockPill requiredPlan="pro" />
+                        </button>
+                      ) : (
+                        <label
+                          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
+                            isUploadingCover
+                              ? 'opacity-60 cursor-not-allowed bg-base-100 text-base-content/60 border-neutral-light'
+                              : 'cursor-pointer bg-primary text-primary-content border-primary hover:bg-primary/90 shadow-md shadow-primary/20'
+                          }`}
+                        >
+                          {isUploadingCover ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                          <span>
+                            {isUploadingCover
+                              ? t('editor.uploadingCover', 'Uploading Cover...')
+                              : t('editor.uploadCoverPhoto', 'Upload Cover Photo')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={isUploadingCover}
+                            className="hidden"
+                            onChange={handleCoverFileSelect}
+                          />
+                        </label>
+                      )}
 
                       {hasCustomCover && (
                         <button
@@ -1954,6 +2727,7 @@ export default function PortfolioEditorPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       {PORTFOLIO_COVER_THEMES.map((preset) => {
                         const isSelected = activeCoverTheme === preset.id;
+                        const isThemeLocked = !allowedCoverThemes.includes(preset.id);
                         return (
                           <button
                             key={preset.id}
@@ -1972,6 +2746,11 @@ export default function PortfolioEditorPage() {
                                   <Check size={12} strokeWidth={3} />
                                 </span>
                               )}
+                              {isThemeLocked && (
+                                <span className="absolute top-1.5 start-1.5">
+                                  <PlanLockPill requiredPlan="pro" />
+                                </span>
+                              )}
                             </div>
                             <p className="mt-2 text-xs font-bold text-base-content truncate px-0.5">
                               {preset.name}
@@ -1981,6 +2760,135 @@ export default function PortfolioEditorPage() {
                       })}
                     </div>
                   </div>
+
+                  {/* Hide DentStory Branding Pill Toggle (Pro+) */}
+                  <div className="pt-4 border-t border-neutral-light flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-base-content">
+                          {t('subscription:featureLabels.allowHideBranding')}
+                        </span>
+                        {!canHideBranding && <PlanLockPill requiredPlan="pro" />}
+                      </div>
+                      <p className="text-[11px] text-base-content/60">
+                        {isArabic
+                          ? 'إخفاء شارة DentStory من أعلى البورتفوليو العام وتذييله.'
+                          : 'Hide the DentStory branding badge from your public portfolio cover.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={handleToggleHideBranding}
+                      aria-pressed={Boolean(portfolio?.hideBranding)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        !canHideBranding
+                          ? 'bg-base-100 text-base-content/70 border-neutral-light hover:border-primary/40'
+                          : portfolio?.hideBranding
+                            ? 'bg-primary text-primary-content border-primary'
+                            : 'bg-base-100 text-base-content/75 border-neutral-light hover:border-primary/40'
+                      }`}
+                    >
+                      {!canHideBranding ? <Lock size={12} /> : portfolio?.hideBranding ? <EyeOff size={13} /> : <Eye size={13} />}
+                      <span>
+                        {portfolio?.hideBranding && canHideBranding
+                          ? (isArabic ? 'مخفي' : 'Branding Hidden')
+                          : (isArabic ? 'ظاهر' : 'Visible')}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Typography / Font Style Selector (Pro+) */}
+                  {(() => {
+                    const currentFont = portfolio?.fontStyle || 'modern';
+                    return (
+                      <div className="pt-4 border-t border-neutral-light space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <Type size={14} className="text-primary shrink-0" />
+                              <span className="text-xs font-bold text-base-content">
+                                {t('fonts.sectionTitle', 'Portfolio Typography')}
+                              </span>
+                              {!canCustomFont && <PlanLockPill requiredPlan="pro" />}
+                            </div>
+                            <p className="text-[11px] text-base-content/60">
+                              {t('fonts.sectionSubtitle', 'Curated Latin & Arabic font pairing for your public portfolio and Flipbook.')}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {PORTFOLIO_FONT_STYLES.map((preset) => {
+                            const isActiveFont = currentFont === preset.id;
+                            const isLockedFont = !canCustomFont && preset.id !== 'modern';
+                            const labelKey =
+                              preset.id === 'editorial'
+                                ? 'fonts.editorialTitle'
+                                : preset.id === 'classic'
+                                  ? 'fonts.classicTitle'
+                                  : 'fonts.modernTitle';
+                            const descKey =
+                              preset.id === 'editorial'
+                                ? 'fonts.editorialDesc'
+                                : preset.id === 'classic'
+                                  ? 'fonts.classicDesc'
+                                  : 'fonts.modernDesc';
+                            const fallbackLabel =
+                              preset.id === 'editorial'
+                                ? 'Editorial Serif'
+                                : preset.id === 'classic'
+                                  ? 'Clinical Classic'
+                                  : 'Modern Sans';
+                            const fallbackDesc =
+                              preset.id === 'editorial'
+                                ? 'Playfair Display + Amiri'
+                                : preset.id === 'classic'
+                                  ? 'Plus Jakarta + Tajawal'
+                                  : 'Inter + Cairo';
+
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleSelectFontStyle(preset.id)}
+                                className={`relative rounded-xl border p-3 text-start transition-all cursor-pointer ${
+                                  isActiveFont
+                                    ? 'border-primary ring-2 ring-primary/25 bg-primary/5'
+                                    : 'border-neutral-light bg-base-100 hover:border-primary/40'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                  <span
+                                    style={{
+                                      fontFamily: isArabic
+                                        ? preset.headingFontAr
+                                        : preset.headingFontEn,
+                                    }}
+                                    className="text-base font-black text-base-content leading-none"
+                                  >
+                                    {isArabic ? 'أبجد' : 'Aa'}
+                                  </span>
+                                  {isLockedFont ? (
+                                    <Lock size={13} className="text-base-content/50 shrink-0" />
+                                  ) : isActiveFont ? (
+                                    <CheckCircle2 size={14} className="text-primary shrink-0" />
+                                  ) : null}
+                                </div>
+                                <p className="text-xs font-bold text-base-content truncate">
+                                  {t(labelKey, fallbackLabel)}
+                                </p>
+                                <p className="text-[11px] text-base-content/60 truncate">
+                                  {t(descKey, fallbackDesc)}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             );
@@ -2295,6 +3203,7 @@ export default function PortfolioEditorPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     {STYLES.map((st) => {
                       const isSelected = currentStyle === st.id;
+                      const isStyleLocked = !allowedShowcaseStyles.includes(st.id);
                       return (
                         <div
                           key={st.id}
@@ -2329,11 +3238,13 @@ export default function PortfolioEditorPage() {
                               <h3 className="text-xs sm:text-sm font-bold text-base-content truncate">
                                 {st.name}
                               </h3>
-                              {isSelected && (
+                              {isStyleLocked ? (
+                                <PlanLockPill requiredPlan="pro" />
+                              ) : isSelected ? (
                                 <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
                                   {t('editor.activeBadge', 'Active')}
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                             <p className="mt-1 text-[11px] text-base-content/65 leading-relaxed line-clamp-2">
                               {st.desc}
@@ -2365,136 +3276,192 @@ export default function PortfolioEditorPage() {
             );
           })()}
 
-          {/* ── Doctor CV (PDF) Section ── */}
-          <div className="bg-base-200 border border-neutral-light rounded-2xl overflow-hidden shadow-sm">
-            <div className="px-4 sm:px-6 py-4 border-b border-neutral-light flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                  <FileText size={16} className="text-primary" />
+          {/* ── Doctor CV (PDF) & Featured Video Side-by-Side Grid ── */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+            <div className="bg-base-200 border border-neutral-light rounded-2xl overflow-hidden shadow-sm h-full flex flex-col">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-neutral-light flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <FileText size={16} className="text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-base font-bold text-base-content truncate">{t('editor.cvTitle', 'Curriculum Vitae (CV / Resume)')}</h2>
+                    <p className="text-[11px] text-base-content/60 truncate">{t('editor.cvSubtitle', 'Upload your professional CV/resume in PDF format for prospective patients and clinics.')}</p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold text-base-content">{t('editor.cvTitle', 'Curriculum Vitae (CV / Resume)')}</h2>
-                  <p className="text-[11px] text-base-content/60">{t('editor.cvSubtitle', 'Upload your professional CV/resume in PDF format for prospective patients and clinics.')}</p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <VisibilityToggle
+                    visible={visibility?.cv !== false}
+                    locked={!canAllVisibility}
+                    onToggle={() => handleToggleVisibility('cv')}
+                  />
+                  {cvSaved && (
+                    <span className="text-success text-xs font-bold flex items-center gap-1 bg-success/10 px-2.5 py-1 rounded-full">
+                      <CheckCircle2 size={13} /> {t('editor.savedSuccess', 'Updated')}
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <VisibilityToggle
-                  visible={visibility?.cv !== false}
-                  onToggle={() => handleToggleVisibility('cv')}
-                />
-                {cvSaved && (
-                  <span className="text-success text-xs font-bold flex items-center gap-1 bg-success/10 px-3 py-1.5 rounded-full">
-                    <CheckCircle2 size={14} /> {t('editor.savedSuccess', 'Updated')}
-                  </span>
+
+              <div
+                className={`p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-center transition-all ${
+                  visibility?.cv === false ? 'opacity-75 bg-base-100/40 border-dashed border-base-content/20' : ''
+                }`}
+              >
+                {cvError && (
+                  <div className="p-3 rounded-xl bg-error/10 border border-error/20 flex items-center gap-2.5 text-error text-xs font-bold">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{cvError}</span>
+                  </div>
+                )}
+
+                {portfolio.cvUrl ? (
+                  <div className="bg-base-100 border border-neutral-light rounded-xl p-4 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-error/10 text-error flex items-center justify-center shrink-0 border border-error/20">
+                          <FileText size={20} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs sm:text-sm font-bold text-base-content truncate max-w-[200px]">
+                              {portfolio.cvFileName || 'Doctor_CV.pdf'}
+                            </p>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-success/12 text-success border border-success/25">
+                              {t('editor.cvUploadedBadge', 'PDF Ready')}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-base-content/60 truncate">
+                            {t('editor.cvReadyDesc', 'PDF document linked and visible for download on your public portfolio.')}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-light/70">
+                      <button
+                        type="button"
+                        disabled={isPreviewingCv}
+                        onClick={handlePreviewCv}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-primary-content hover:bg-primary/90 shadow-sm transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        {isPreviewingCv ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Eye size={13} />
+                        )}
+                        <span>{isPreviewingCv ? t('editor.loadingPreview', 'Loading...') : t('editor.cvPreviewBtn', 'Preview CV')}</span>
+                      </button>
+
+                      {!canCvUpload ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openUpgradeModal({
+                              defaultPlan: 'pro',
+                              triggerFeature: 'allowCvUpload',
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-base-200 hover:bg-base-300 text-base-content border border-neutral-light hover:border-primary/40 transition-all cursor-pointer"
+                        >
+                          <Upload size={13} />
+                          <span>{t('editor.cvReplace', 'Replace')}</span>
+                          <PlanLockPill requiredPlan="pro" />
+                        </button>
+                      ) : (
+                        <label
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                            isUploadingCv
+                              ? 'opacity-60 cursor-not-allowed bg-base-100 text-base-content/60 border-neutral-light'
+                              : 'cursor-pointer bg-base-200 hover:bg-base-300 text-base-content border-neutral-light hover:border-primary/40'
+                          }`}
+                        >
+                          {isUploadingCv ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                          <span>{isUploadingCv ? t('editor.cvUploading', 'Uploading...') : t('editor.cvReplace', 'Replace')}</span>
+                          <input
+                            type="file"
+                            accept="application/pdf"
+                            disabled={isUploadingCv}
+                            className="hidden"
+                            onChange={handleCvFileSelect}
+                          />
+                        </label>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isDeletingCv || isUploadingCv}
+                        onClick={handleRemoveCv}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-base-100 text-error border border-error/30 hover:bg-error/10 disabled:opacity-50 transition-all cursor-pointer"
+                      >
+                        {isDeletingCv ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                        <span>{isDeletingCv ? t('editor.cvDeleting', 'Removing...') : t('editor.cvRemove', 'Remove')}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="border-2 border-dashed border-neutral-light rounded-2xl py-5 px-4 bg-base-100/50 hover:border-primary/40 transition-colors flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 text-center sm:text-start min-w-0 flex-col sm:flex-row">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <FileText size={20} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-base-content truncate">
+                          {t('editor.cvUploadPrompt', 'Upload your Curriculum Vitae (CV)')}
+                        </p>
+                        <p className="text-[11px] text-base-content/60 mt-0.5 line-clamp-2">
+                          {t('editor.cvRequirements', 'PDF only · Maximum 5 MB · Displayed as a download button on your public portfolio')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      {!canCvUpload ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openUpgradeModal({
+                              defaultPlan: 'pro',
+                              triggerFeature: 'allowCvUpload',
+                            })
+                          }
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 transition-all cursor-pointer"
+                        >
+                          <Upload size={14} className="text-primary" />
+                          <span>{t('editor.cvChoosePdf', 'Select PDF File')}</span>
+                          <PlanLockPill requiredPlan="pro" />
+                        </button>
+                      ) : (
+                        <label
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
+                            isUploadingCv
+                              ? 'opacity-60 cursor-not-allowed bg-base-100 text-base-content/60 border-neutral-light'
+                              : 'cursor-pointer bg-primary text-primary-content border-primary hover:bg-primary/90 shadow-md shadow-primary/20'
+                          }`}
+                        >
+                          {isUploadingCv ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                          <span>{isUploadingCv ? t('editor.cvUploading', 'Uploading CV...') : t('editor.cvChoosePdf', 'Select PDF File')}</span>
+                          <input
+                            type="file"
+                            accept="application/pdf"
+                            disabled={isUploadingCv}
+                            className="hidden"
+                            onChange={handleCvFileSelect}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
 
-            <div
-              className={`p-4 sm:p-6 space-y-4 transition-all ${
-                visibility?.cv === false ? 'opacity-75 bg-base-100/40 border-dashed border-base-content/20' : ''
-              }`}
-            >
-              {cvError && (
-                <div className="p-3.5 rounded-xl bg-error/10 border border-error/20 flex items-center gap-2.5 text-error text-xs font-bold">
-                  <AlertCircle size={16} className="shrink-0" />
-                  <span>{cvError}</span>
-                </div>
-              )}
-
-              {portfolio.cvUrl ? (
-                <div className="bg-base-100 border border-neutral-light rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-error/10 text-error flex items-center justify-center shrink-0 border border-error/20">
-                      <FileText size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-base-content truncate">
-                        {portfolio.cvFileName || 'Doctor_CV.pdf'}
-                      </p>
-                      <p className="text-xs text-base-content/60">
-                        {t('editor.cvReadyDesc', 'PDF document linked and visible for download on your public portfolio.')}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isPreviewingCv}
-                      onClick={handlePreviewCv}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-base-200 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      {isPreviewingCv ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <ExternalLink size={13} />
-                      )}
-                      <span>{isPreviewingCv ? t('editor.loadingPreview', 'Loading...') : t('editor.cvPreview', 'Preview')}</span>
-                    </button>
-
-                    <label
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
-                        isUploadingCv
-                          ? 'opacity-60 cursor-not-allowed bg-base-100 text-base-content/60 border-neutral-light'
-                          : 'cursor-pointer bg-base-200 hover:bg-base-300 text-base-content border-neutral-light hover:border-primary/40'
-                      }`}
-                    >
-                      {isUploadingCv ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
-                      <span>{isUploadingCv ? t('editor.cvUploading', 'Uploading...') : t('editor.cvReplace', 'Replace')}</span>
-                      <input
-                        type="file"
-                        accept="application/pdf"
-                        disabled={isUploadingCv}
-                        className="hidden"
-                        onChange={handleCvFileSelect}
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      disabled={isDeletingCv || isUploadingCv}
-                      onClick={handleRemoveCv}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-base-100 text-error border border-error/30 hover:bg-error/10 disabled:opacity-50 transition-all cursor-pointer"
-                    >
-                      {isDeletingCv ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                      <span>{isDeletingCv ? t('editor.cvDeleting', 'Removing...') : t('editor.cvRemove', 'Remove')}</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="border-2 border-dashed border-neutral-light rounded-2xl p-6 text-center bg-base-100/50 hover:border-primary/40 transition-colors flex flex-col items-center justify-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                    <FileText size={24} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-base-content">
-                      {t('editor.cvUploadPrompt', 'Upload your Curriculum Vitae (CV)')}
-                    </p>
-                    <p className="text-xs text-base-content/60 mt-0.5">
-                      {t('editor.cvRequirements', 'PDF only · Maximum 5 MB · Displayed as a download button on your public portfolio')}
-                    </p>
-                  </div>
-                  <label
-                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all border ${
-                      isUploadingCv
-                        ? 'opacity-60 cursor-not-allowed bg-base-100 text-base-content/60 border-neutral-light'
-                        : 'cursor-pointer bg-primary text-primary-content border-primary hover:bg-primary/90 shadow-md shadow-primary/20'
-                    }`}
-                  >
-                    {isUploadingCv ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                    <span>{isUploadingCv ? t('editor.cvUploading', 'Uploading CV...') : t('editor.cvChoosePdf', 'Select PDF File')}</span>
-                    <input
-                      type="file"
-                      accept="application/pdf"
-                      disabled={isUploadingCv}
-                      className="hidden"
-                      onChange={handleCvFileSelect}
-                    />
-                  </label>
-                </div>
-              )}
-            </div>
+            <FeaturedVideoEditorCard
+              key={`${portfolio._id}-video-${portfolio.featuredVideo?.url || 'none'}-${portfolio.featuredVideo?.title || ''}`}
+              portfolio={portfolio}
+              canPortfolioVideo={canPortfolioVideo}
+              openUpgradeModal={openUpgradeModal}
+            />
           </div>
 
           <ProfileIdentityForm
@@ -2562,10 +3529,26 @@ export default function PortfolioEditorPage() {
                         {t('editor.filterSubtitle', 'Filter your published clinical cases by treatment specialty')}
                       </p>
                     )}
+                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5 flex items-center gap-1">
+                      <ShieldCheck size={12} className="shrink-0" />
+                      <span>{t('editor.casesPermanentNote')}</span>
+                    </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
+                  {maxPublishedCases !== null && (
+                    <QuotaMeterPill
+                      label={t('subscription:gates.quotaCases', {
+                        current: totalAllCases,
+                        limit: maxPublishedCases,
+                      })}
+                      current={totalAllCases}
+                      limit={maxPublishedCases}
+                      featureKey="maxPublishedCases"
+                      requiredPlan="pro"
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -2579,7 +3562,17 @@ export default function PortfolioEditorPage() {
                   </button>
 
                   <button
-                    onClick={() => setAddCaseModal(true)}
+                    onClick={() => {
+                      if (maxPublishedCases !== null && totalAllCases >= maxPublishedCases) {
+                        openUpgradeModal({
+                          defaultPlan: 'pro',
+                          triggerFeature: 'maxPublishedCases',
+                          quotaInfo: { current: totalAllCases, limit: maxPublishedCases },
+                        });
+                        return;
+                      }
+                      setAddCaseModal(true);
+                    }}
                     className="bg-primary text-white px-4 sm:px-5 py-2 rounded-xl text-xs font-bold hover:bg-primary/90 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-sm shadow-primary/20"
                   >
                     <Plus size={16} /> {t('editor.addCaseStudy', 'Add Case Study')}
@@ -2625,7 +3618,10 @@ export default function PortfolioEditorPage() {
                     <ol className="text-xs text-base-content/70 list-decimal list-inside space-y-2 ms-1 font-medium">
                       <li>
                         {t('editor.casesOnboard1Pre', 'Upload up to')}{' '}
-                        <strong>{t('editor.casesOnboard1Bold', '8 photos')}</strong>{' '}
+                        <strong className="tabular-nums">
+                          {maxCaseImagesLimit}{' '}
+                          {t('cases.photoPlural', 'Photos').toLowerCase()}
+                        </strong>{' '}
                         {t('editor.casesOnboard1Post', 'directly from your phone or computer gallery')}
                       </li>
                       <li>
@@ -2642,7 +3638,17 @@ export default function PortfolioEditorPage() {
 
                   <button
                     type="button"
-                    onClick={() => setAddCaseModal(true)}
+                    onClick={() => {
+                      if (maxPublishedCases !== null && totalAllCases >= maxPublishedCases) {
+                        openUpgradeModal({
+                          defaultPlan: 'pro',
+                          triggerFeature: 'maxPublishedCases',
+                          quotaInfo: { current: totalAllCases, limit: maxPublishedCases },
+                        });
+                        return;
+                      }
+                      setAddCaseModal(true);
+                    }}
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary text-primary-content text-xs font-bold hover:bg-primary/90 transition-colors cursor-pointer"
                   >
                     <Plus size={15} /> {t('editor.addFirstCaseBtn', 'Add Your First Case Study')}
@@ -2699,9 +3705,9 @@ export default function PortfolioEditorPage() {
                                 : 'bg-base-200 text-base-content/75 border-neutral-light hover:border-primary/50 hover:text-primary hover:bg-base-300'
                             }`}
                           >
-                            <span>{cat.name}</span>
+                            <span>{translatePortfolioSpecialty(cat.name, t)}</span>
                             <span
-                              className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                              className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
                                 isSelected
                                   ? 'bg-primary-content/20 text-primary-content'
                                   : 'bg-base-100 text-base-content/70 border border-neutral-light'
@@ -2796,11 +3802,11 @@ export default function PortfolioEditorPage() {
                               <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-base-200/95 text-primary border border-neutral-light shadow-md backdrop-blur-sm flex items-center justify-center">
                                 <ArrowLeftRight size={12} />
                               </div>
-                              <span className="pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-black/65 text-white border border-white/15 backdrop-blur-md shadow-sm">
-                                Before
+                              <span className={`pointer-events-none absolute bottom-2 start-2 px-2 py-0.5 rounded-md text-[9px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} bg-black/65 text-white border border-white/15 backdrop-blur-md shadow-sm`}>
+                                {t('public.beforeBadge', 'Before')}
                               </span>
-                              <span className="pointer-events-none absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider bg-primary text-primary-content shadow-sm">
-                                After
+                              <span className={`pointer-events-none absolute bottom-2 end-2 px-2 py-0.5 rounded-md text-[9px] font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} bg-primary text-primary-content shadow-sm`}>
+                                {t('public.afterBadge', 'After')}
                               </span>
                             </div>
                           ) : (
@@ -2814,7 +3820,7 @@ export default function PortfolioEditorPage() {
                               />
                               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                               {totalImages > 1 && (
-                                <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white border border-white/15 backdrop-blur-md shadow-sm">
+                                <span className="pointer-events-none absolute bottom-2 end-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-black/60 text-white border border-white/15 backdrop-blur-md shadow-sm">
                                   <Images size={11} />
                                   {totalImages}
                                 </span>
@@ -2829,6 +3835,13 @@ export default function PortfolioEditorPage() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
+                                if (!canPinAndCaption) {
+                                  openUpgradeModal({
+                                    defaultPlan: 'pro',
+                                    triggerFeature: 'allowCaseCaptionsAndPinning',
+                                  });
+                                  return;
+                                }
                                 if (rankPopoverCaseId === c._id) {
                                   setRankPopoverCaseId(null);
                                 } else {
@@ -2836,11 +3849,15 @@ export default function PortfolioEditorPage() {
                                   setDirectRankInput(String(c.globalRank || c.order + 1));
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-black/75 hover:bg-black text-white border border-white/20 backdrop-blur-md shadow-sm transition-all cursor-pointer shrink-0"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold tabular-nums bg-black/75 hover:bg-black text-white border border-white/20 backdrop-blur-md shadow-sm transition-all cursor-pointer shrink-0"
                               title={t('cases.changeRank', 'Change case order / rank')}
                             >
                               <span>#{c.globalRank || c.order + 1}</span>
-                              <ArrowUpDown size={10} className="opacity-70" />
+                              {canPinAndCaption ? (
+                                <ArrowUpDown size={10} className="opacity-70" />
+                              ) : (
+                                <Lock size={9} className="text-amber-300" />
+                              )}
                             </button>
 
                             {/* Pin / Featured Star Button */}
@@ -2862,9 +3879,9 @@ export default function PortfolioEditorPage() {
                             </button>
 
                             {/* Treatment Category Pill */}
-                            <span className="pointer-events-none inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide bg-base-200/90 text-base-content border border-neutral-light backdrop-blur-md shadow-sm truncate">
+                            <span className={`pointer-events-none inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${!isArabic ? 'uppercase tracking-wide' : ''} bg-base-200/90 text-base-content border border-neutral-light backdrop-blur-md shadow-sm truncate`}>
                               <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                              <span className="truncate">{primaryTreatment}</span>
+                              <span className="truncate">{translatePortfolioSpecialty(primaryTreatment, t)}</span>
                             </span>
                           </div>
 
@@ -3123,7 +4140,14 @@ export default function PortfolioEditorPage() {
           <AddCaseModal
             portfolioShowcaseStyle={portfolio?.showcaseStyle || 'classic'}
             clinicName={portfolio?.clinicName || ''}
-            onClose={() => setAddCaseModal(false)}
+            initialPrefill={prefillCase}
+            onClose={() => {
+              setAddCaseModal(false);
+              if (prefillCase) {
+                setPrefillCase(null);
+                navigate(location.pathname, { replace: true, state: null });
+              }
+            }}
           />
         )}
       </AnimatePresence>
@@ -3139,6 +4163,37 @@ export default function PortfolioEditorPage() {
           />
         )}
       </AnimatePresence>
+
+      {/* ── Share & Reception QR Code Modal ── */}
+      <PortfolioShareQrModal
+        isOpen={shareQrModalOpen}
+        onClose={() => setShareQrModalOpen(false)}
+        publicUrl={publicUrl}
+        slug={portfolio?.slug || ''}
+        doctorName={user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist'}
+        clinicName={portfolio?.clinicName || ''}
+        isPublished={Boolean(portfolio?.isPublished)}
+      />
+
+      {/* ── Interactive Online Flipbook Reader Modal ── */}
+      <PortfolioFlipbookModal
+        isOpen={flipbookOpen}
+        onClose={() => setFlipbookOpen(false)}
+        portfolio={{
+          ...portfolio,
+          visibility,
+          dentist: portfolio?.dentist || {
+            name: user?.name || '',
+            profilePhoto: user?.profilePhoto || null,
+          },
+        }}
+        cases={flipbookCases || portfolio?.publishedCases || []}
+        slug={portfolio?.slug || ''}
+        isPreview={!canFlipbook}
+        allowSavePdf={canLookbookPdf}
+        onSavePdf={() => handleExportFormat('pdf')}
+        isExportingPdf={exportFormat === 'pdf'}
+      />
 
       {/* ── Live Social Poster Preview Modal (Cases Tab & Style Picker) ── */}
       <CasePosterPreviewModal
@@ -3158,6 +4213,46 @@ export default function PortfolioEditorPage() {
         clinicName={portfolio?.clinicName || ''}
         onApplyStyle={posterPreviewStyleOverride ? handleSelectShowcaseStyle : undefined}
       />
+
+      {/* ── Portfolio Cover Image Editor (16:9) ── */}
+      <ImageEditorModal
+        isOpen={isCoverEditorOpen && Boolean(stagedCover?.file)}
+        files={stagedCover?.file ? [stagedCover.file] : []}
+        defaultAspect="16:9"
+        isProcessing={isUploadingCover}
+        onClose={() => setIsCoverEditorOpen(false)}
+        onConfirm={handleConfirmCoverEdit}
+      />
+
+      {/* ── On-Demand CV PDF Preview Modal ── */}
+      <Modal
+        open={Boolean(cvPreviewUrl)}
+        onClose={handleCloseCvPreview}
+        title={portfolio?.cvFileName || t('editor.cvTitle', 'Curriculum Vitae (CV / Resume)')}
+        size="xl"
+      >
+        {cvPreviewUrl && (
+          <div className="space-y-3">
+            <iframe
+              src={cvPreviewUrl}
+              title={portfolio?.cvFileName || 'CV Preview'}
+              className="w-full h-[70vh] rounded-xl border border-neutral-light bg-base-100"
+            />
+            <div className="flex items-center justify-between gap-2 text-xs text-base-content/65">
+              <span>{t('public.pdfPreviewNote', 'If the PDF preview does not display on your device:')}</span>
+              <a
+                href={cvPreviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-base-100 border border-neutral-light font-bold text-primary hover:border-primary/40 transition-colors shrink-0"
+              >
+                <ExternalLink size={13} />
+                <span>{t('public.openPdfNewTab', 'Open PDF in New Tab')}</span>
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* ── Confirm Delete Modal ── */}
       <AnimatePresence>
@@ -3222,21 +4317,35 @@ function saveCustomCategory(cat) {
 // ════════════════════════════════════════════════
 //  ADD CASE MODAL (Multi-step Image Picker)
 // ════════════════════════════════════════════════
-function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName = '' }) {
+function AddCaseModal({
+  onClose,
+  portfolioShowcaseStyle = 'classic',
+  clinicName = '',
+  initialPrefill = null,
+}) {
   const { t, i18n } = useTranslation(['portfolio', 'common']);
   const isArabic = i18n.language?.startsWith('ar');
   const user = useAuthStore((s) => s.user);
+  const { can, getLimit, openUpgradeModal } = usePlan();
+  const maxCaseImages = getLimit('maxCaseImages') || MAX_CASE_IMAGES;
+  const canPerCaseCardStyle = can('allowPerCaseCardStyle');
+  const canCaptions = can('allowCaseCaptionsAndPinning');
   const { data: library, isLoading: isLibraryLoading } = useMediaLibrary();
   const { mutate: publishCase, isPending } = usePublishCase();
   const { mutate: uploadImages, isPending: isUploading } = useUploadPortfolioImages();
 
+  const initialImagesList = Array.isArray(initialPrefill?.images)
+    ? initialPrefill.images.filter(Boolean).slice(0, maxCaseImages)
+    : [];
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(() => initialPrefill?.description || '');
   const [category, setCategory] = useState('');
-  const [treatmentTypes, setTreatmentTypes] = useState([]);
-  const [selectedImages, setSelectedImages] = useState([]);
-  const [coverImage, setCoverImage] = useState('');
+  const [treatmentTypes, setTreatmentTypes] = useState(() =>
+    Array.isArray(initialPrefill?.treatmentTypes) ? initialPrefill.treatmentTypes : []
+  );
+  const [selectedImages, setSelectedImages] = useState(() => initialImagesList);
+  const [coverImage, setCoverImage] = useState(() => initialImagesList[0] || '');
   const [beforeImage, setBeforeImage] = useState(null);
   const [afterImage, setAfterImage] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -3246,6 +4355,16 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
   const [cardStyle, setCardStyle] = useState('inherit');
   const [imageCaptions, setImageCaptions] = useState({});
   const [isPosterPreviewOpen, setIsPosterPreviewOpen] = useState(false);
+  const staged = useStagedCaseImages({
+    selectedImages,
+    maxCaseImages,
+    openUpgradeModal,
+    uploadImages,
+    setSelectedImages,
+    setCoverImage,
+    setError,
+    t,
+  });
 
   const allCategories = [...new Set([...TREATMENT_TYPES, ...getCustomCategories()])];
 
@@ -3270,11 +4389,19 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
 
   const toggleImage = (url) => {
     const isSelected = selectedImages.includes(url);
-    if (!isSelected && selectedImages.length >= MAX_CASE_IMAGES) {
+    if (!isSelected && selectedImages.length >= maxCaseImages) {
+      if (maxCaseImages < MAX_CASE_IMAGES) {
+        openUpgradeModal({
+          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+          triggerFeature: 'maxCaseImages',
+          quotaInfo: { current: selectedImages.length, limit: maxCaseImages },
+        });
+        return;
+      }
       setError(
         t('cases.maxSelectionError', {
-          max: MAX_CASE_IMAGES,
-          defaultValue: `You can select a maximum of ${MAX_CASE_IMAGES} images per case.`,
+          max: maxCaseImages,
+          defaultValue: `You can select a maximum of ${maxCaseImages} images per case.`,
         }),
       );
       return;
@@ -3346,17 +4473,7 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
     }
   };
 
-  const onDeviceUpload = (pickedFiles) => {
-    handleDeviceCaseUpload({
-      files: pickedFiles,
-      selectedImages,
-      uploadImages,
-      setSelectedImages,
-      setCoverImage,
-      setError,
-      t,
-    });
-  };
+  const onDeviceUpload = staged.handleFilesSelected;
 
   const moveImage = (index, delta) => {
     setSelectedImages((prev) => {
@@ -3368,9 +4485,39 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
     });
   };
 
+  const jumpToStep = (targetStep) => {
+    setError('');
+    if (targetStep <= step) {
+      setStep(targetStep);
+      return;
+    }
+    if (selectedImages.length === 0) {
+      setError(t('cases.selectImageToProceedError', 'Select or upload at least one image to proceed.'));
+      return;
+    }
+    if (targetStep === 3) {
+      if (!title.trim()) {
+        setError(t('cases.titleRequiredProceedError', 'Title is required to proceed.'));
+        setStep(2);
+        return;
+      }
+      if (treatmentTypes.length === 0) {
+        setError(t('cases.selectTreatmentProceedError', 'Select at least one treatment type to proceed.'));
+        setStep(2);
+        return;
+      }
+      if (!coverImage && selectedImages.length > 0) setCoverImage(selectedImages[0]);
+    }
+    setStep(targetStep);
+  };
+
   const nextStep = () => {
     setError('');
     if (step === 1) {
+      if (staged.stagedItems.length > 0) {
+        staged.handleUploadStaged(() => setStep(2));
+        return;
+      }
       if (selectedImages.length === 0) {
         setError(t('cases.selectImageToProceedError', 'Select or upload at least one image to proceed.'));
         return;
@@ -3403,11 +4550,19 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
       setError(t('cases.selectImagePublishError', 'Select or upload at least one image to publish.'));
       return;
     }
-    if (selectedImages.length > MAX_CASE_IMAGES) {
+    if (selectedImages.length > maxCaseImages) {
+      if (maxCaseImages < MAX_CASE_IMAGES) {
+        openUpgradeModal({
+          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+          triggerFeature: 'maxCaseImages',
+          quotaInfo: { current: selectedImages.length, limit: maxCaseImages },
+        });
+        return;
+      }
       setError(
         t('editor.maxImagesError', {
-          max: MAX_CASE_IMAGES,
-          defaultValue: `Maximum of ${MAX_CASE_IMAGES} images allowed per case.`,
+          max: maxCaseImages,
+          defaultValue: `Maximum of ${maxCaseImages} images allowed per case.`,
         }),
       );
       return;
@@ -3465,22 +4620,32 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
-            {[1, 2, 3].map((s) => (
-              <div key={s} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${step >= s ? 'bg-primary text-primary-content shadow-md shadow-primary/30' : 'bg-base-content/10 text-base-content/50'}`}>
-                  {s}
-                </div>
-                {s < 3 && <div className={`w-5 sm:w-8 h-0.5 rounded transition-all ${step > s ? 'bg-primary' : 'bg-base-content/15'}`} />}
-              </div>
-            ))}
-            <span className="ms-1 sm:ms-2 text-xs font-bold text-base-content/60 uppercase tracking-wider truncate">
-              {step === 1
-                ? t('cases.mediaLibrary', 'Media Library')
-                : step === 2
-                  ? t('cases.clinicalDetails', 'Clinical Details')
-                  : t('cases.finalPreview', 'Final Preview')}
-            </span>
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+            {[
+              { id: 1, label: t('cases.photosStep', '1. Photos') },
+              { id: 2, label: t('cases.detailsStep', '2. Details') },
+              { id: 3, label: t('cases.previewBeforeAfterStep', '3. Preview & Before/After') },
+            ].map((item) => {
+              const isActive = step === item.id;
+              const isDone = step > item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpToStep(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-primary text-primary-content border-primary shadow-sm shadow-primary/20'
+                      : isDone
+                        ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/15'
+                        : 'bg-base-200 text-base-content/65 border-neutral-light hover:border-primary/40 hover:text-base-content'
+                  }`}
+                >
+                  {isDone && <Check size={12} className="shrink-0" />}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -3495,15 +4660,30 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
           {step === 1 && (
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-base-100 p-3 rounded-2xl border border-neutral-light shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${selectedImages.length >= MAX_CASE_IMAGES ? 'bg-error/10 text-error border-error/30' : 'bg-primary/10 text-primary border-primary/30'}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className={`px-3 py-1 rounded-full text-[10px] font-black tabular-nums ${!isArabic ? 'uppercase tracking-widest' : ''} border transition-all ${selectedImages.length >= maxCaseImages ? 'bg-error/10 text-error border-error/30' : 'bg-primary/10 text-primary border-primary/30'}`}>
                     {t('cases.selectedOfMax', {
                       count: selectedImages.length,
-                      max: MAX_CASE_IMAGES,
-                      defaultValue: `${selectedImages.length} / ${MAX_CASE_IMAGES} Selected`,
+                      max: maxCaseImages,
+                      defaultValue: `${selectedImages.length} / ${maxCaseImages} Selected`,
                     })}
                   </div>
-                  <p className="text-[10px] font-bold text-base-content/60 uppercase tracking-tight">
+                  {maxCaseImages < MAX_CASE_IMAGES && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openUpgradeModal({
+                          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+                          triggerFeature: 'maxCaseImages',
+                          quotaInfo: { current: selectedImages.length, limit: maxCaseImages },
+                        })
+                      }
+                      className="cursor-pointer"
+                    >
+                      <PlanLockPill requiredPlan={maxCaseImages < 6 ? 'pro' : 'elite'} />
+                    </button>
+                  )}
+                  <p className={`text-[10px] font-bold text-base-content/60 ${!isArabic ? 'uppercase tracking-tight' : ''}`}>
                     {t('cases.maxPerCase', 'Maximum allowed per case')}
                   </p>
                 </div>
@@ -3520,34 +4700,91 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
               </div>
 
               <DeviceImageUploadZone
-                selectedCount={selectedImages.length}
+                selectedCount={selectedImages.length + staged.stagedItems.length}
+                maxImages={maxCaseImages}
                 isUploading={isUploading}
                 onFilesSelected={onDeviceUpload}
+                onUpgradeClick={() =>
+                  openUpgradeModal({
+                    defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+                    triggerFeature: 'maxCaseImages',
+                    quotaInfo: { current: selectedImages.length + staged.stagedItems.length, limit: maxCaseImages },
+                  })
+                }
+              />
+
+              <StagedCasePhotosTray
+                items={staged.stagedItems}
+                isUploading={isUploading}
+                onEdit={(idx) => staged.setEditingIndex(idx)}
+                onRemove={staged.handleRemoveStaged}
+                onUploadAll={staged.handleUploadStaged}
               />
 
               {selectedImages.length > 0 && (
-                <div className="border border-neutral-light rounded-2xl p-3 bg-base-100 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/60">
-                    {t('cases.selectedPhotosCount', {
-                      count: selectedImages.length,
-                      max: MAX_CASE_IMAGES,
-                      defaultValue: `Selected Photos (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                <div className="border border-neutral-light rounded-2xl p-3 bg-base-100 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className={`text-[10px] font-bold tabular-nums ${!isArabic ? 'uppercase tracking-widest' : ''} text-base-content/60`}>
+                      {t('cases.selectedPhotosCount', {
+                        count: selectedImages.length,
+                        max: maxCaseImages,
+                        defaultValue: `Selected Photos (${selectedImages.length} / ${maxCaseImages})`,
+                      })}
+                    </p>
+                    {selectedImages.length >= 2 && (
+                      <span className="text-[10px] text-primary font-semibold">
+                        {t('cases.quickBeforeAfterHint', 'Tag Before / After right here if needed')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {selectedImages.map((img, i) => {
+                      const isBefore = beforeImage === img;
+                      const isAfter = afterImage === img;
+                      return (
+                        <div key={img} className="flex flex-col items-center gap-1">
+                          <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-primary/40 bg-base-200">
+                            <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
+                            <button
+                              type="button"
+                              onClick={() => removeImage(img)}
+                              className="absolute top-0.5 end-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
+                              title={t('cases.removeImage', 'Remove image')}
+                            >
+                              <X size={10} />
+                            </button>
+                          </div>
+                          {selectedImages.length >= 2 && (
+                            <div className="grid grid-cols-2 gap-0.5 w-16">
+                              <button
+                                type="button"
+                                onClick={() => toggleBeforeImage(img)}
+                                className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                                  isBefore
+                                    ? 'bg-amber-500 text-white'
+                                    : 'bg-base-200 text-base-content/70 hover:text-amber-600'
+                                }`}
+                                title={t('cases.beforeBtn', 'Before')}
+                              >
+                                {t('cases.beforeShort', 'B')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleAfterImage(img)}
+                                className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                                  isAfter
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-base-200 text-base-content/70 hover:text-emerald-600'
+                                }`}
+                                title={t('cases.afterBtn', 'After')}
+                              >
+                                {t('cases.afterShort', 'A')}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
                     })}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedImages.map((img, i) => (
-                      <div key={img} className="relative w-14 h-14 rounded-xl overflow-hidden border border-primary/40 bg-base-200">
-                        <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
-                        <button
-                          type="button"
-                          onClick={() => removeImage(img)}
-                          className="absolute top-0.5 end-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
-                          title={t('cases.removeImage', 'Remove image')}
-                        >
-                          <X size={10} />
-                        </button>
-                      </div>
-                    ))}
                   </div>
                 </div>
               )}
@@ -3637,7 +4874,7 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
                         key={cat}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-primary/10 text-primary border border-primary/20"
                       >
-                        {cat}
+                        {translatePortfolioSpecialty(cat, t)}
                         <button
                           type="button"
                           onClick={() => toggleTreatmentType(cat)}
@@ -3664,7 +4901,7 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
                           : 'bg-base-100 text-base-content/70 border-neutral-light hover:border-primary'
                           }`}
                       >
-                        {type}
+                        {translatePortfolioSpecialty(type, t)}
                       </button>
                     );
                   })}
@@ -3719,14 +4956,27 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
               {/* Showcase Card Style Override */}
               <div className="space-y-2 pt-2 border-t border-neutral-light/60">
                 <label className="text-sm font-bold text-base-content flex items-center justify-between">
-                  <span>{t('editor.cardStyle', 'Card Style')}</span>
+                  <span className="flex items-center gap-2">
+                    <span>{t('editor.cardStyle', 'Card Style')}</span>
+                    {!canPerCaseCardStyle && <PlanLockPill requiredPlan="pro" />}
+                  </span>
                   <span className="text-[11px] font-normal text-base-content/60">
                     {t('cases.optionalOverride', 'Optional override')}
                   </span>
                 </label>
                 <select
                   value={cardStyle}
-                  onChange={(e) => setCardStyle(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (!canPerCaseCardStyle && nextVal !== 'inherit') {
+                      openUpgradeModal({
+                        defaultPlan: 'pro',
+                        triggerFeature: 'allowPerCaseCardStyle',
+                      });
+                      return;
+                    }
+                    setCardStyle(nextVal);
+                  }}
                   className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-2.5 px-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 >
                   <option value="inherit">{t('editor.inheritStyle', 'Inherit Portfolio Style')}</option>
@@ -3748,16 +4998,17 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-base-content/60 uppercase">
+                <p className="text-xs font-bold text-base-content/60 uppercase tabular-nums">
                   {t('cases.pickCoverAndOrder', {
                     count: selectedImages.length,
-                    max: MAX_CASE_IMAGES,
-                    defaultValue: `Pick Cover & Image Order (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                    max: maxCaseImages,
+                    defaultValue: `Pick Cover & Image Order (${selectedImages.length} / ${maxCaseImages})`,
                   })}
                 </p>
-                {selectedImages.length < MAX_CASE_IMAGES && (
+                {selectedImages.length < maxCaseImages && (
                   <DeviceImageUploadZone
                     selectedCount={selectedImages.length}
+                    maxImages={maxCaseImages}
                     isUploading={isUploading}
                     onFilesSelected={onDeviceUpload}
                     compact
@@ -3846,6 +5097,13 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
                           setImageCaptions((prev) => ({ ...prev, [img]: val }))
                         }
                         t={t}
+                        locked={!canCaptions}
+                        onLockedClick={() =>
+                          openUpgradeModal({
+                            defaultPlan: 'pro',
+                            triggerFeature: 'allowCaseCaptionsAndPinning',
+                          })
+                        }
                       />
                     </div>
                   );
@@ -3903,7 +5161,32 @@ function AddCaseModal({ onClose, portfolioShowcaseStyle = 'classic', clinicName 
         initialStyle={cardStyle && cardStyle !== 'inherit' ? cardStyle : portfolioShowcaseStyle}
         dentistName={user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist'}
         clinicName={clinicName}
-        onApplyStyle={(nextStyle) => setCardStyle(nextStyle)}
+        onApplyStyle={(nextStyle) => {
+          if (!canPerCaseCardStyle && nextStyle !== 'classic') {
+            openUpgradeModal({
+              defaultPlan: 'pro',
+              triggerFeature: 'allowPerCaseCardStyle',
+            });
+            return;
+          }
+          setCardStyle(nextStyle);
+        }}
+      />
+
+      <ImageEditorModal
+        isOpen={
+          staged.editingIndex !== null &&
+          Boolean(staged.stagedItems[staged.editingIndex]?.file)
+        }
+        files={
+          staged.editingIndex !== null && staged.stagedItems[staged.editingIndex]?.file
+            ? [staged.stagedItems[staged.editingIndex].file]
+            : []
+        }
+        defaultAspect="4:3"
+        isProcessing={isUploading}
+        onClose={() => staged.setEditingIndex(null)}
+        onConfirm={staged.handleConfirmStagedEdit}
       />
     </div>
   );
@@ -3925,6 +5208,11 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
   const { t, i18n } = useTranslation(['portfolio', 'common']);
   const isArabic = i18n.language?.startsWith('ar');
   const user = useAuthStore((s) => s.user);
+  const { can, getLimit, openUpgradeModal } = usePlan();
+  const maxCaseImages = getLimit('maxCaseImages') || MAX_CASE_IMAGES;
+  const canPerCaseCardStyle = can('allowPerCaseCardStyle');
+  const canCaptions = can('allowCaseCaptionsAndPinning');
+  const canPosterDownload = can('allowPosterDownload');
   const { data: library, isLoading: isLibraryLoading } = useMediaLibrary();
   const { mutate: editCase, isPending } = useEditCase();
   const { mutate: uploadImages, isPending: isUploading } = useUploadPortfolioImages();
@@ -3953,6 +5241,16 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
   const [cardStyle, setCardStyle] = useState(caseData.cardStyle || 'inherit');
   const [imageCaptions, setImageCaptions] = useState(() => buildInitialCaptionMap(caseData));
   const [isExportingPoster, setIsExportingPoster] = useState(false);
+  const staged = useStagedCaseImages({
+    selectedImages,
+    maxCaseImages,
+    openUpgradeModal,
+    uploadImages,
+    setSelectedImages,
+    setCoverImage,
+    setError,
+    t,
+  });
   const [isPosterPreviewOpen, setIsPosterPreviewOpen] = useState(false);
 
   const allCategories = [...new Set([...TREATMENT_TYPES, ...getCustomCategories(), ...treatmentTypes])];
@@ -3978,11 +5276,19 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
 
   const toggleImage = (url) => {
     const isSelected = selectedImages.includes(url);
-    if (!isSelected && selectedImages.length >= MAX_CASE_IMAGES) {
+    if (!isSelected && selectedImages.length >= maxCaseImages) {
+      if (maxCaseImages < MAX_CASE_IMAGES) {
+        openUpgradeModal({
+          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+          triggerFeature: 'maxCaseImages',
+          quotaInfo: { current: selectedImages.length, limit: maxCaseImages },
+        });
+        return;
+      }
       setError(
         t('cases.maxSelectionError', {
-          max: MAX_CASE_IMAGES,
-          defaultValue: `You can select a maximum of ${MAX_CASE_IMAGES} images per case.`,
+          max: maxCaseImages,
+          defaultValue: `You can select a maximum of ${maxCaseImages} images per case.`,
         }),
       );
       return;
@@ -4054,17 +5360,7 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
     }
   };
 
-  const onDeviceUpload = (pickedFiles) => {
-    handleDeviceCaseUpload({
-      files: pickedFiles,
-      selectedImages,
-      uploadImages,
-      setSelectedImages,
-      setCoverImage,
-      setError,
-      t,
-    });
-  };
+  const onDeviceUpload = staged.handleFilesSelected;
 
   const moveImage = (index, delta) => {
     setSelectedImages((prev) => {
@@ -4076,9 +5372,39 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
     });
   };
 
+  const jumpToStep = (targetStep) => {
+    setError('');
+    if (targetStep <= step) {
+      setStep(targetStep);
+      return;
+    }
+    if (selectedImages.length === 0) {
+      setError(t('cases.selectImageToProceedError', 'Select or upload at least one image to proceed.'));
+      return;
+    }
+    if (targetStep === 3) {
+      if (!title.trim()) {
+        setError(t('cases.titleRequiredProceedError', 'Title is required to proceed.'));
+        setStep(2);
+        return;
+      }
+      if (treatmentTypes.length === 0) {
+        setError(t('cases.selectTreatmentProceedError', 'Select at least one treatment type to proceed.'));
+        setStep(2);
+        return;
+      }
+      if (!coverImage && selectedImages.length > 0) setCoverImage(selectedImages[0]);
+    }
+    setStep(targetStep);
+  };
+
   const nextStep = () => {
     setError('');
     if (step === 1) {
+      if (staged.stagedItems.length > 0) {
+        staged.handleUploadStaged(() => setStep(2));
+        return;
+      }
       if (selectedImages.length === 0) {
         setError(t('cases.selectImageToProceedError', 'Select or upload at least one image to proceed.'));
         return;
@@ -4099,6 +5425,13 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
   };
 
   const handleExportPoster = async () => {
+    if (!canPosterDownload) {
+      openUpgradeModal({
+        defaultPlan: 'pro',
+        triggerFeature: 'allowPosterDownload',
+      });
+      return;
+    }
     if (isExportingPoster) return;
     setIsExportingPoster(true);
     try {
@@ -4148,11 +5481,19 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
       setError(t('cases.selectImageSaveError', 'Select or upload at least one image to save changes.'));
       return;
     }
-    if (selectedImages.length > MAX_CASE_IMAGES) {
+    if (selectedImages.length > maxCaseImages) {
+      if (maxCaseImages < MAX_CASE_IMAGES) {
+        openUpgradeModal({
+          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+          triggerFeature: 'maxCaseImages',
+          quotaInfo: { current: selectedImages.length, limit: maxCaseImages },
+        });
+        return;
+      }
       setError(
         t('editor.maxImagesError', {
-          max: MAX_CASE_IMAGES,
-          defaultValue: `Maximum of ${MAX_CASE_IMAGES} images allowed per case.`,
+          max: maxCaseImages,
+          defaultValue: `Maximum of ${maxCaseImages} images allowed per case.`,
         }),
       );
       return;
@@ -4210,16 +5551,32 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
               <X size={20} />
             </button>
           </div>
-          <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-0.5">
-            <button type="button" onClick={() => setStep(1)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 1 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>
-              {t('cases.photosStep', '1. Photos')}
-            </button>
-            <button type="button" onClick={() => setStep(2)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 2 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>
-              {t('cases.detailsStep', '2. Details')}
-            </button>
-            <button type="button" onClick={() => setStep(3)} className={`text-xs font-bold uppercase tracking-wider pb-1 border-b-2 transition-all whitespace-nowrap shrink-0 ${step === 3 ? 'border-primary text-primary' : 'border-transparent text-base-content/60'}`}>
-              {t('cases.previewBeforeAfterStep', '3. Preview & Before/After')}
-            </button>
+          <div className="flex gap-2 overflow-x-auto pb-0.5">
+            {[
+              { id: 1, label: t('cases.photosStep', '1. Photos') },
+              { id: 2, label: t('cases.detailsStep', '2. Details') },
+              { id: 3, label: t('cases.previewBeforeAfterStep', '3. Preview & Before/After') },
+            ].map((item) => {
+              const isActive = step === item.id;
+              const isDone = step > item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpToStep(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-primary text-primary-content border-primary shadow-sm shadow-primary/20'
+                      : isDone
+                        ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/15'
+                        : 'bg-base-200 text-base-content/65 border-neutral-light hover:border-primary/40 hover:text-base-content'
+                  }`}
+                >
+                  {isDone && <Check size={12} className="shrink-0" />}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -4233,51 +5590,125 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
 
           {step === 1 && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between bg-base-100 p-3 rounded-xl border border-neutral-light">
-                <span className="text-[10px] font-black uppercase text-base-content/60 tracking-widest">
-                  {t('cases.selectedCountLabel', {
-                    count: selectedImages.length,
-                    max: MAX_CASE_IMAGES,
-                    defaultValue: `Selected: ${selectedImages.length} / ${MAX_CASE_IMAGES}`,
-                  })}
-                </span>
-                <span className="text-[9px] font-bold text-primary uppercase tracking-tighter">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-base-100 p-3 rounded-xl border border-neutral-light">
+                <div className="flex items-center gap-2">
+                  <span className={`text-[10px] font-black tabular-nums ${!isArabic ? 'uppercase tracking-widest' : ''} text-base-content/60`}>
+                    {t('cases.selectedCountLabel', {
+                      count: selectedImages.length,
+                      max: maxCaseImages,
+                      defaultValue: `Selected: ${selectedImages.length} / ${maxCaseImages}`,
+                    })}
+                  </span>
+                  {maxCaseImages < MAX_CASE_IMAGES && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openUpgradeModal({
+                          defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+                          triggerFeature: 'maxCaseImages',
+                          quotaInfo: { current: selectedImages.length, limit: maxCaseImages },
+                        })
+                      }
+                      className="cursor-pointer"
+                    >
+                      <PlanLockPill requiredPlan={maxCaseImages < 6 ? 'pro' : 'elite'} />
+                    </button>
+                  )}
+                </div>
+                <span className={`text-[10px] font-bold tabular-nums text-primary ${!isArabic ? 'uppercase tracking-tighter' : ''}`}>
                   {t('cases.limitPhotosLabel', {
-                    max: MAX_CASE_IMAGES,
-                    defaultValue: `Limit: ${MAX_CASE_IMAGES} Photos`,
+                    max: maxCaseImages,
+                    defaultValue: `Limit: ${maxCaseImages} Photos`,
                   })}
                 </span>
               </div>
 
               <DeviceImageUploadZone
-                selectedCount={selectedImages.length}
+                selectedCount={selectedImages.length + staged.stagedItems.length}
+                maxImages={maxCaseImages}
                 isUploading={isUploading}
                 onFilesSelected={onDeviceUpload}
+                onUpgradeClick={() =>
+                  openUpgradeModal({
+                    defaultPlan: maxCaseImages < 6 ? 'pro' : 'elite',
+                    triggerFeature: 'maxCaseImages',
+                    quotaInfo: { current: selectedImages.length + staged.stagedItems.length, limit: maxCaseImages },
+                  })
+                }
+              />
+
+              <StagedCasePhotosTray
+                items={staged.stagedItems}
+                isUploading={isUploading}
+                onEdit={(idx) => staged.setEditingIndex(idx)}
+                onRemove={staged.handleRemoveStaged}
+                onUploadAll={staged.handleUploadStaged}
               />
 
               {selectedImages.length > 0 && (
-                <div className="border border-neutral-light rounded-xl p-3 bg-base-100 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/60">
-                    {t('cases.selectedPhotosCount', {
-                      count: selectedImages.length,
-                      max: MAX_CASE_IMAGES,
-                      defaultValue: `Selected Photos (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                <div className="border border-neutral-light rounded-xl p-3 bg-base-100 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className={`text-[10px] font-bold tabular-nums ${!isArabic ? 'uppercase tracking-widest' : ''} text-base-content/60`}>
+                      {t('cases.selectedPhotosCount', {
+                        count: selectedImages.length,
+                        max: maxCaseImages,
+                        defaultValue: `Selected Photos (${selectedImages.length} / ${maxCaseImages})`,
+                      })}
+                    </p>
+                    {selectedImages.length >= 2 && (
+                      <span className="text-[10px] text-primary font-semibold">
+                        {t('cases.quickBeforeAfterHint', 'Tag Before / After right here if needed')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {selectedImages.map((img, i) => {
+                      const isBefore = beforeImage === img;
+                      const isAfter = afterImage === img;
+                      return (
+                        <div key={img} className="flex flex-col items-center gap-1">
+                          <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-primary/40 bg-base-200">
+                            <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
+                            <button
+                              type="button"
+                              onClick={() => removeImage(img)}
+                              className="absolute top-0.5 end-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
+                              title={t('cases.removeImage', 'Remove image')}
+                            >
+                              <X size={10} />
+                            </button>
+                          </div>
+                          {selectedImages.length >= 2 && (
+                            <div className="grid grid-cols-2 gap-0.5 w-16">
+                              <button
+                                type="button"
+                                onClick={() => toggleBeforeImage(img)}
+                                className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                                  isBefore
+                                    ? 'bg-amber-500 text-white'
+                                    : 'bg-base-200 text-base-content/70 hover:text-amber-600'
+                                }`}
+                                title={t('cases.beforeBtn', 'Before')}
+                              >
+                                {t('cases.beforeShort', 'B')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleAfterImage(img)}
+                                className={`py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${
+                                  isAfter
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-base-200 text-base-content/70 hover:text-emerald-600'
+                                }`}
+                                title={t('cases.afterBtn', 'After')}
+                              >
+                                {t('cases.afterShort', 'A')}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
                     })}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedImages.map((img, i) => (
-                      <div key={img} className="relative w-14 h-14 rounded-lg overflow-hidden border border-primary/40 bg-base-200">
-                        <SafeImage src={img} className="w-full h-full object-cover" alt={`${i + 1}`} />
-                        <button
-                          type="button"
-                          onClick={() => removeImage(img)}
-                          className="absolute top-0.5 end-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-error transition-colors"
-                          title={t('cases.removeImage', 'Remove image')}
-                        >
-                          <X size={10} />
-                        </button>
-                      </div>
-                    ))}
                   </div>
                 </div>
               )}
@@ -4372,7 +5803,7 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
                         key={cat}
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-primary/10 text-primary border border-primary/20"
                       >
-                        {cat}
+                        {translatePortfolioSpecialty(cat, t)}
                         <button
                           type="button"
                           onClick={() => toggleTreatmentType(cat)}
@@ -4398,7 +5829,7 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
                           : 'bg-base-100 text-base-content/70 border-neutral-light hover:border-primary'
                           }`}
                       >
-                        {type}
+                        {translatePortfolioSpecialty(type, t)}
                       </button>
                     );
                   })}
@@ -4451,14 +5882,27 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
               {/* Showcase Card Style Override */}
               <div className="space-y-2 pt-2 border-t border-neutral-light/60">
                 <label className="text-sm font-bold text-base-content flex items-center justify-between">
-                  <span>{t('editor.cardStyle', 'Card Style')}</span>
+                  <span className="flex items-center gap-2">
+                    <span>{t('editor.cardStyle', 'Card Style')}</span>
+                    {!canPerCaseCardStyle && <PlanLockPill requiredPlan="pro" />}
+                  </span>
                   <span className="text-[11px] font-normal text-base-content/60">
                     {t('cases.optionalOverride', 'Optional override')}
                   </span>
                 </label>
                 <select
                   value={cardStyle}
-                  onChange={(e) => setCardStyle(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (!canPerCaseCardStyle && nextVal !== 'inherit') {
+                      openUpgradeModal({
+                        defaultPlan: 'pro',
+                        triggerFeature: 'allowPerCaseCardStyle',
+                      });
+                      return;
+                    }
+                    setCardStyle(nextVal);
+                  }}
                   className="w-full bg-base-100 text-base-content border border-neutral-light rounded-xl py-2.5 px-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 >
                   <option value="inherit">{t('editor.inheritStyle', 'Inherit Portfolio Style')}</option>
@@ -4474,16 +5918,17 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
           {step === 3 && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-base-content/60 uppercase">
+                <p className="text-xs font-bold text-base-content/60 uppercase tabular-nums">
                   {t('cases.pickDisplayCoverAndOrder', {
                     count: selectedImages.length,
-                    max: MAX_CASE_IMAGES,
-                    defaultValue: `Pick Display Cover & Image Order (${selectedImages.length} / ${MAX_CASE_IMAGES})`,
+                    max: maxCaseImages,
+                    defaultValue: `Pick Display Cover & Image Order (${selectedImages.length} / ${maxCaseImages})`,
                   })}
                 </p>
-                {selectedImages.length < MAX_CASE_IMAGES && (
+                {selectedImages.length < maxCaseImages && (
                   <DeviceImageUploadZone
                     selectedCount={selectedImages.length}
+                    maxImages={maxCaseImages}
                     isUploading={isUploading}
                     onFilesSelected={onDeviceUpload}
                     compact
@@ -4572,6 +6017,13 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
                           setImageCaptions((prev) => ({ ...prev, [img]: val }))
                         }
                         t={t}
+                        locked={!canCaptions}
+                        onLockedClick={() =>
+                          openUpgradeModal({
+                            defaultPlan: 'pro',
+                            triggerFeature: 'allowCaseCaptionsAndPinning',
+                          })
+                        }
                       />
                     </div>
                   );
@@ -4610,6 +6062,7 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
               )}
               <span className="hidden sm:inline">{isExportingPoster ? t('editor.generatingPoster', 'Exporting...') : t('editor.downloadPoster', 'Download Poster (PNG)')}</span>
               <span className="sm:hidden">{t('public.downloadPoster', 'Poster')}</span>
+              {!canPosterDownload && <PlanLockPill requiredPlan="pro" />}
             </button>
           </div>
           <div className="flex gap-2 sm:gap-3">
@@ -4650,7 +6103,32 @@ function EditCaseModal({ caseData, onClose, portfolioShowcaseStyle = 'classic', 
         initialStyle={cardStyle && cardStyle !== 'inherit' ? cardStyle : portfolioShowcaseStyle}
         dentistName={user?.name ? formatDoctorDisplayName(user.name, isArabic) : 'Dentist'}
         clinicName={clinicName}
-        onApplyStyle={(nextStyle) => setCardStyle(nextStyle)}
+        onApplyStyle={(nextStyle) => {
+          if (!canPerCaseCardStyle && nextStyle !== 'classic') {
+            openUpgradeModal({
+              defaultPlan: 'pro',
+              triggerFeature: 'allowPerCaseCardStyle',
+            });
+            return;
+          }
+          setCardStyle(nextStyle);
+        }}
+      />
+
+      <ImageEditorModal
+        isOpen={
+          staged.editingIndex !== null &&
+          Boolean(staged.stagedItems[staged.editingIndex]?.file)
+        }
+        files={
+          staged.editingIndex !== null && staged.stagedItems[staged.editingIndex]?.file
+            ? [staged.stagedItems[staged.editingIndex].file]
+            : []
+        }
+        defaultAspect="4:3"
+        isProcessing={isUploading}
+        onClose={() => staged.setEditingIndex(null)}
+        onConfirm={staged.handleConfirmStagedEdit}
       />
     </div>
   );

@@ -6,7 +6,7 @@ import {
   Users, BookOpenText, Building2, MessageCircle, BarChart3, CalendarClock,
   Mail, ArrowRight, Menu, X, Shield, Zap, TrendingUp, CheckCircle2,
   Stethoscope, ImageIcon, ListTodo, Heart, Globe, Sparkles, Smartphone,
-  DollarSign, Lock, SmartphoneIcon, Download, ArrowLeftRight, Check, Copy, Star, ShieldCheck,
+  Lock, SmartphoneIcon, Download, ArrowLeftRight, Check, Copy, Star, ShieldCheck,
   Award
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import PublicNavbar from '../components/common/PublicNavbar';
 import PublicFooter from '../components/common/PublicFooter';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import OurDoctorsSection from '../components/landing/OurDoctorsSection';
+import PricingShowcaseSection from '../components/subscription/PricingShowcaseSection';
 import IosInstallModal from '../components/IosInstallModal';
 import toast from 'react-hot-toast';
 
@@ -387,18 +388,6 @@ export default function LandingPage() {
       description: t('landing:features.whatsappSync.desc'),
       category: t('landing:features.whatsappSync.cat'),
     },
-  ];
-
-  const pricingFeatures = [
-    t('landing:pricing.f1'),
-    t('landing:pricing.f2'),
-    t('landing:pricing.f3'),
-    t('landing:pricing.f4'),
-    t('landing:pricing.f5'),
-    t('landing:pricing.f6'),
-    t('landing:pricing.f7'),
-    t('landing:pricing.f8'),
-    t('landing:pricing.f9'),
   ];
 
   return (
@@ -1070,52 +1059,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── 4. PRICING MISSION ── */}
-      <section id="pricing" className="py-16 sm:py-24 bg-base-100">
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
-          <div className="bg-base-200 rounded-3xl sm:rounded-[3rem] border border-neutral-light shadow-2xl overflow-hidden flex flex-col lg:flex-row">
-
-            {/* Pricing Left */}
-            <div className="p-10 lg:p-16 flex-1 bg-[#0A66C2] text-white relative">
-              <div className="absolute top-0 end-0 p-8">
-                <Heart size={40} className="text-white/20 fill-white/10" />
-              </div>
-              <p className={`text-xs font-black text-white/70 mb-4 ${isArabic ? '' : 'uppercase tracking-[0.3em]'}`}>{t('landing:pricing.badge')}</p>
-              <h2 className="text-4xl lg:text-6xl font-black mb-8 leading-tight whitespace-pre-line">{t('landing:pricing.title')}</h2>
-              <p className="text-lg text-white/85 font-medium leading-relaxed max-w-sm mb-12">
-                {t('landing:pricing.subtitle')}
-              </p>
-              <div className="flex items-center gap-4 py-8 border-t border-white/15">
-                <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center">
-                  <DollarSign size={24} className="text-white" />
-                </div>
-                <p className={`text-sm font-bold ${isArabic ? '' : 'uppercase tracking-widest'}`}>{t('landing:pricing.noHiddenFees')}</p>
-              </div>
-            </div>
-
-            {/* Pricing Right */}
-            <div className="p-10 lg:p-16 flex-1 bg-base-200">
-              <h3 className="text-2xl font-black text-base-content mb-8">{t('landing:pricing.whatsIncluded')}</h3>
-              <div className="grid sm:grid-cols-2 gap-4 mb-12">
-                {pricingFeatures.map((f, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <CheckCircle2 size={20} className="text-primary shrink-0" />
-                    <span className="text-sm font-bold text-base-content/80">{f}</span>
-                  </div>
-                ))}
-              </div>
-              <button
-                onClick={handleCTA}
-                className="w-full py-4 sm:py-5 bg-primary text-primary-content text-base sm:text-lg font-black rounded-2xl hover:scale-[1.01] active:scale-95 transition-all"
-              >
-                {t('landing:pricing.ctaStart')}
-              </button>
-              <p className={`text-center text-[10px] font-bold text-base-content/40 mt-4 ${isArabic ? '' : 'uppercase tracking-widest'}`}>{t('landing:pricing.quickNote')}</p>
-            </div>
-
-          </div>
-        </div>
-      </section>
+      {/* ── 4. PRICING SHOWCASE ── */}
+      <PricingShowcaseSection id="pricing" />
 
       {/* ── 5. FINAL MISSION ── */}
       <section className="bg-base-200 py-16 sm:py-24 border-t border-neutral-light">

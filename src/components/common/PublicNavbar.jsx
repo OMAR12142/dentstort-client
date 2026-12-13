@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, ArrowRight, Sun, Moon, Share2, Check, MessageCircle, FileDown, Loader2 } from 'lucide-react';
+import { Menu, X, ArrowRight, Sun, Moon, Share2, Check, MessageCircle, FileDown, Loader2, BookOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/authStore';
 import { useThemeStore } from '../../store/themeStore';
@@ -11,9 +11,11 @@ import LanguageSwitcher from '../LanguageSwitcher';
 
 export default function PublicNavbar({
   portfolioTheme = null,
+  hideBranding = false,
   onSavePdf = null,
   isExportingPdf = false,
   pdfProgress = null,
+  onOpenLookbook = null,
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,7 +34,7 @@ export default function PublicNavbar({
   const navLinks = isPortfolioPage ? [] : [
     { name: t('common:nav.howItWorks', 'How it Works'), href: '/#how-it-works' },
     { name: t('common:nav.features', 'Features'), href: '/#features' },
-    { name: t('common:nav.doctorPortfolio', 'Doctor Portfolio'), href: '/#portfolio' },
+    { name: t('common:nav.pricing', 'Pricing'), to: '/pricing' },
     { name: t('common:nav.support', 'Support'), href: '/#feedback' },
   ];
 
@@ -68,30 +70,43 @@ export default function PublicNavbar({
     >
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 md:px-8 py-2 sm:py-3 flex items-center justify-between gap-1 sm:gap-2.5 font-sans min-w-0">
         
-        {/* Brand Area */}
+        {/* Brand Area (hidden on public portfolio when owner enables hideBranding) */}
         <div className="flex items-center shrink-0">
-          <Link to="/" className="flex items-center group scale-[0.82] sm:scale-100 origin-left rtl:origin-right shrink-0">
-            <AppLogo
-              size="sm"
-              className="w-24 sm:w-28 md:w-32 group-hover:scale-105 transition-transform"
-              forceTheme={activeNavTheme?.isDarkSurface ? 'dark' : undefined}
-            />
-          </Link>
+          {!(isPortfolioPage && hideBranding) && (
+            <Link to="/" className="flex items-center group scale-[0.82] sm:scale-100 origin-left rtl:origin-right shrink-0">
+              <AppLogo
+                size="sm"
+                className="w-24 sm:w-28 md:w-32 group-hover:scale-105 transition-transform"
+                forceTheme={activeNavTheme?.isDarkSurface ? 'dark' : undefined}
+              />
+            </Link>
+          )}
         </div>
 
         {/* Center Nav Links (Marketing / Landing routes only) */}
         {!isPortfolioPage && (
           <div className="hidden lg:flex flex-1 justify-center items-center gap-8">
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                className="text-[11px] font-black uppercase tracking-[0.2em] text-base-content/60 hover:text-primary transition-all relative group/link"
-              >
-                {link.name}
-                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover/link:w-full" />
-              </a>
-            ))}
+            {navLinks.map((link) =>
+              link.to ? (
+                <Link
+                  key={link.name}
+                  to={link.to}
+                  className="text-[11px] font-black uppercase tracking-[0.2em] text-base-content/60 hover:text-primary transition-all relative group/link"
+                >
+                  {link.name}
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover/link:w-full" />
+                </Link>
+              ) : (
+                <a
+                  key={link.name}
+                  href={link.href}
+                  className="text-[11px] font-black uppercase tracking-[0.2em] text-base-content/60 hover:text-primary transition-all relative group/link"
+                >
+                  {link.name}
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover/link:w-full" />
+                </a>
+              )
+            )}
           </div>
         )}
 
@@ -129,6 +144,26 @@ export default function PublicNavbar({
                     : 'bg-base-100 border border-neutral-light text-base-content/80 hover:text-primary hover:border-primary/40'
                 }`}
               />
+
+              {/* Interactive Lookbook Button (Elite / Founding Portfolios) */}
+              {typeof onOpenLookbook === 'function' && (
+                <button
+                  type="button"
+                  onClick={onOpenLookbook}
+                  title={t('flipbook.navBtn', 'Interactive Lookbook')}
+                  aria-label={t('flipbook.navBtn', 'Interactive Lookbook')}
+                  className={`w-7 h-7 sm:w-9 sm:h-9 md:w-auto md:h-9 p-0 md:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                    activeNavTheme
+                      ? activeNavTheme.navbarIconBtn
+                      : 'bg-base-100 text-base-content border border-neutral-light hover:border-primary/40 hover:text-primary'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary shrink-0" />
+                  <span className="hidden md:inline whitespace-nowrap">
+                    {t('flipbook.navBtn', 'Interactive Lookbook')}
+                  </span>
+                </button>
+              )}
 
               {/* Compact Save PDF Lookbook Button */}
               {typeof onSavePdf === 'function' && (
@@ -262,17 +297,29 @@ export default function PublicNavbar({
             className="lg:hidden bg-base-200 border-t border-neutral-light p-6 space-y-4 overflow-hidden shadow-2xl"
           >
             <div className="grid grid-cols-1 gap-2">
-              {navLinks.map((link) => (
-                <a
-                  key={link.name}
-                  href={link.href}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="px-4 py-3 text-xs font-black uppercase tracking-[.15em] text-base-content hover:bg-primary/5 rounded-xl transition-all flex items-center justify-between group"
-                >
-                  {link.name}
-                  <ArrowRight size={14} className="opacity-0 -translate-x-2 rtl:translate-x-2 rtl:rotate-180 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-primary" />
-                </a>
-              ))}
+              {navLinks.map((link) =>
+                link.to ? (
+                  <Link
+                    key={link.name}
+                    to={link.to}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="px-4 py-3 text-xs font-black uppercase tracking-[.15em] text-base-content hover:bg-primary/5 rounded-xl transition-all flex items-center justify-between group"
+                  >
+                    {link.name}
+                    <ArrowRight size={14} className="opacity-0 -translate-x-2 rtl:translate-x-2 rtl:rotate-180 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-primary" />
+                  </Link>
+                ) : (
+                  <a
+                    key={link.name}
+                    href={link.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="px-4 py-3 text-xs font-black uppercase tracking-[.15em] text-base-content hover:bg-primary/5 rounded-xl transition-all flex items-center justify-between group"
+                  >
+                    {link.name}
+                    <ArrowRight size={14} className="opacity-0 -translate-x-2 rtl:translate-x-2 rtl:rotate-180 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-primary" />
+                  </a>
+                )
+              )}
             </div>
             
             {!token && (

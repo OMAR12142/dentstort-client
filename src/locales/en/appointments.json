@@ -32,6 +32,7 @@
     "date": "Date",
     "start": "Start",
     "end": "End",
+    "duration": "Quick Duration",
     "type": "Type",
     "status": "Status",
     "notes": "Notes",
@@ -69,7 +70,31 @@
     "doneBtn": "Done",
     "deleteConfirmFull": "Are you sure you want to permanently delete this appointment?",
     "deleteNote": "This action cannot be undone. Note: If this was auto-generated from a clinical session, the original clinical session will not be deleted.",
-    "yesDelete": "Yes, Delete"
+    "yesDelete": "Yes, Delete",
+    "prevDay": "Previous Day",
+    "nextDay": "Next Day",
+    "filterActive": "Active ({{count}})",
+    "filterAll": "All ({{count}})",
+    "noCancelledHidden": "No active appointments. Switch to All to view cancelled or no-show records.",
+    "whatsappReminderBtn": "WhatsApp reminder",
+    "whatsappReminderText": "Hello {{name}}, this is a friendly reminder for your dental appointment at {{clinic}} on {{date}} at {{time}}."
+  },
+  "durationUnit": "{{mins}}m",
+  "validation": {
+    "endAfterStart": "End time must be after start time"
+  },
+  "shiftWarning": {
+    "noShift": "Note: {{clinic}} has no scheduled shift on {{day}}.",
+    "outsideHours": "Note: Selected time is outside {{clinic}}'s shift hours ({{hours}})."
+  },
+  "days": {
+    "saturday": "Saturday",
+    "sunday": "Sunday",
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday"
   },
   "form": {
     "patient": "Patient",

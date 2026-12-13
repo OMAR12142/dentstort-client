@@ -667,17 +667,19 @@ function drawContactBadgeIcon(ctx, type, cx, cy, palette) {
 }
 
 /**
- * Renders Page 1 — Studio Executive Brochure Cover, Overlapping KPI Strip, 2-Column Editorial Dossier,
+ * Renders Page 1 — Studio Executive Brochure Cover, 2-Column Editorial Dossier,
  * Visual Highlights Preview Strip, and Clickable PDF Link Annotations.
  */
 async function renderCoverPage({
   portfolio,
   sourceCases,
   exportedCases = [],
-  totalCasesCount,
   totalPages,
   slug,
   isArabic,
+  widthPx = PDF_PAGE_W,
+  heightPx = PDF_PAGE_H,
+  jpegQuality = PDF_JPEG_QUALITY,
 }) {
   const showcaseStyle = portfolio?.showcaseStyle || 'classic';
   const palette = getPdfThemePalette(showcaseStyle);
@@ -713,17 +715,17 @@ async function renderCoverPage({
   ]);
 
   const canvas = document.createElement('canvas');
-  canvas.width = PDF_PAGE_W;
-  canvas.height = PDF_PAGE_H;
+  canvas.width = widthPx;
+  canvas.height = heightPx;
   const ctx = canvas.getContext('2d');
-  ctx.scale(PDF_PAGE_W / DESIGN_PAGE_W, PDF_PAGE_H / DESIGN_PAGE_H);
+  ctx.scale(widthPx / DESIGN_PAGE_W, heightPx / DESIGN_PAGE_H);
 
   // 1. Page Background
   ctx.fillStyle = palette.pageBg;
   ctx.fillRect(0, 0, DESIGN_PAGE_W, DESIGN_PAGE_H);
 
-  // 2. Full-Bleed Asymmetric Header Band (~32% of A4 height -> 446px logical)
-  const heroBannerH = 446;
+  // 2. Full-Bleed Asymmetric Header Band (~29% of A4 height -> 404px logical)
+  const heroBannerH = 404;
   const heroGrad = ctx.createLinearGradient(0, 0, DESIGN_PAGE_W, heroBannerH);
   heroGrad.addColorStop(0, palette.heroBgTop);
   heroGrad.addColorStop(1, palette.heroBgBottom);
@@ -807,7 +809,7 @@ async function renderCoverPage({
   // Framed Portrait (170x170px logical, double-ring accent + initials fallback)
   const portraitR = 85;
   const portraitCx = 148;
-  const portraitCy = 228;
+  const portraitCy = 216;
 
   ctx.save();
   ctx.beginPath();
@@ -846,7 +848,7 @@ async function renderCoverPage({
   const heroTextW = DESIGN_PAGE_W - heroTextX - 56;
   const isDocAr = ARABIC_CHAR_REGEX.test(doctorName);
 
-  let heroCursorY = 108;
+  let heroCursorY = 100;
   ctx.save();
   let nameFontSize = 40;
   ctx.font = `800 ${nameFontSize}px "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif`;
@@ -911,7 +913,7 @@ async function renderCoverPage({
     vis.specialties !== false ? rawServices : [],
   );
 
-  if (vis.specialties !== false && rawServices.length > 0 && heroCursorY < heroBannerH - 68) {
+  if (vis.specialties !== false && rawServices.length > 0 && heroCursorY < heroBannerH - 58) {
     drawPillGroup(ctx, rawServices.slice(0, 8), heroTextX, heroCursorY, heroTextW, {
       fillColor: palette.heroPillBg,
       borderColor: palette.heroPillBorder,
@@ -924,87 +926,10 @@ async function renderCoverPage({
     });
   }
 
-  // 3. Floating 3-Column Executive KPI Metrics Strip (overlapping header bottom edge)
-  const kpiX = 56;
-  const kpiW = DESIGN_PAGE_W - 112; // 880
-  const kpiY = heroBannerH - 38; // 408
-  const kpiH = 104;
-
-  ctx.save();
-  ctx.shadowColor = palette.isDark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.14)';
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 8;
-  roundRectPath(ctx, kpiX, kpiY, kpiW, kpiH, 16);
-  ctx.fillStyle = palette.surfaceBg;
-  ctx.fill();
-  ctx.restore();
-
-  roundRectPath(ctx, kpiX, kpiY, kpiW, kpiH, 16);
-  ctx.strokeStyle = palette.border;
-  ctx.lineWidth = 1.25;
-  ctx.stroke();
-
-  // Top accent bar clipped cleanly inside KPI card radius
-  ctx.save();
-  roundRectPath(ctx, kpiX, kpiY, kpiW, kpiH, 16);
-  ctx.clip();
-  ctx.fillStyle = palette.accent;
-  ctx.fillRect(kpiX, kpiY, kpiW, 4);
-  ctx.restore();
-
-  const kpiCols = [
-    {
-      value: vis.casesCount !== false
-        ? `${totalCasesCount || 0}+`
-        : (isArabic ? 'حالات موثقة' : 'CURATED'),
-      label: vis.casesCount !== false
-        ? (isArabic ? 'حالات سريرية موثقة' : 'Documented Clinical Cases')
-        : (isArabic ? 'أرشيف الحالات السريرية' : 'Clinical Case Archive'),
-    },
-    {
-      value: vis.yearsOfExperience !== false && Number(portfolio?.yearsOfExperience) > 0
-        ? `${portfolio.yearsOfExperience}+ ${isArabic ? 'سنة' : 'Years'}`
-        : (isArabic ? 'ملف معتمد' : 'VERIFIED'),
-      label: vis.yearsOfExperience !== false && Number(portfolio?.yearsOfExperience) > 0
-        ? (isArabic ? 'خبرة سريرية متخصصة' : 'Clinical Experience')
-        : (isArabic ? 'ملف سريري موثق' : 'Clinician Dossier'),
-    },
-    {
-      value: isArabic ? 'موثق 100%' : '100% Verified',
-      label: scopeCategories.length > 0
-        ? (isArabic
-            ? `أرشيف تفاعلي · ${scopeCategories.length} تخصصات`
-            : `Interactive Archive · ${scopeCategories.length} Specialties`)
-        : (isArabic ? 'أرشيف الحالات التفاعلي' : 'Interactive Case Archive'),
-    },
-  ];
-
-  const colW = kpiW / 3;
-  kpiCols.forEach((col, idx) => {
-    const cx = kpiX + idx * colW;
-    if (idx > 0) {
-      ctx.save();
-      ctx.fillStyle = palette.border;
-      ctx.fillRect(cx, kpiY + 20, 1, kpiH - 40);
-      ctx.restore();
-    }
-    ctx.save();
-    ctx.fillStyle = palette.accentText;
-    ctx.font = '800 26px "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText(col.value, cx + colW / 2, kpiY + 22, colW - 28);
-
-    ctx.fillStyle = palette.textMuted;
-    ctx.font = '600 12.5px "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(col.label, cx + colW / 2, kpiY + 60, colW - 28);
-    ctx.restore();
-  });
-
-  // 4. Balanced 2-Column Editorial Middle Section (y: 536..962 -> height 426px)
-  const midY = kpiY + kpiH + 24; // 536
-  const midH = 426;
+  // 3. Balanced 2-Column Editorial Middle Section (y: 432..904 -> height 472px)
+  const contentW = DESIGN_PAGE_W - 112; // 880
+  const midY = heroBannerH + 28; // 432
+  const midH = 472;
   const leftX = 56;
   const leftW = 508; // ~57.7%
   const colGap = 24;
@@ -1056,7 +981,7 @@ async function renderCoverPage({
   );
 
   // Horizontal divider before Clinical Scope pills
-  const scopeHeaderY = Math.max(bioTopY + accentRuleH + 18, midY + 236);
+  const scopeHeaderY = Math.max(bioTopY + accentRuleH + 20, midY + 258);
   ctx.fillStyle = palette.border;
   ctx.fillRect(leftX + 26, scopeHeaderY, leftW - 52, 1);
 
@@ -1178,7 +1103,7 @@ async function renderCoverPage({
   const contactListAvailH = ctaBtnY - contactListTop - 12;
 
   if (contactEntries.length > 0) {
-    const rowStep = Math.min(72, Math.floor(contactListAvailH / contactEntries.length));
+    const rowStep = Math.min(78, Math.floor(contactListAvailH / contactEntries.length));
     contactEntries.forEach((entry, idx) => {
       const ry = contactListTop + idx * rowStep;
       drawContactBadgeIcon(ctx, entry.type, rightX + 39, ry + 22, palette);
@@ -1249,8 +1174,8 @@ async function renderCoverPage({
   ctx.restore();
   addDesignLink(ctaX, ctaBtnY, ctaW, ctaBtnH, portfolioUrl);
 
-  // 5. Featured Clinical Cases Visual Preview Strip (~22% height, y: 984..1324)
-  const stripHeaderY = midY + midH + 24; // 986
+  // 4. Featured Clinical Cases Visual Preview Strip (~26% height, y: 932..1323)
+  const stripHeaderY = midY + midH + 28; // 932
   ctx.save();
   ctx.fillStyle = palette.accent;
   ctx.fillRect(56, stripHeaderY + 3, 10, 10);
@@ -1276,9 +1201,9 @@ async function renderCoverPage({
   }
   ctx.restore();
 
-  const stripTopY = stripHeaderY + 28; // 1014
-  const stripBottomLimit = DESIGN_PAGE_H - FOOTER_SAFE_HEIGHT - 22; // 1325
-  const stripCardH = stripBottomLimit - stripTopY; // 311px
+  const stripTopY = stripHeaderY + 28; // 960
+  const stripBottomLimit = DESIGN_PAGE_H - FOOTER_SAFE_HEIGHT - 24; // 1323
+  const stripCardH = stripBottomLimit - stripTopY; // 363px
 
   if (highlightCases.length > 0) {
     const gap = 16;
@@ -1286,7 +1211,7 @@ async function renderCoverPage({
     const singleFeaturedWide = count === 1;
     const cardW = singleFeaturedWide
       ? 520
-      : (kpiW - (count - 1) * gap) / count;
+      : (contentW - (count - 1) * gap) / count;
 
     highlightCases.forEach((caseItem, idx) => {
       const cardX = 56 + idx * (cardW + gap);
@@ -1360,7 +1285,7 @@ async function renderCoverPage({
 
     if (singleFeaturedWide) {
       const infoX = 56 + 520 + gap;
-      const infoW = kpiW - 520 - gap;
+      const infoW = contentW - 520 - gap;
       roundRectPath(ctx, infoX, stripTopY, infoW, stripCardH, 14);
       ctx.fillStyle = palette.elevatedBg;
       ctx.fill();
@@ -1394,7 +1319,7 @@ async function renderCoverPage({
       ctx.restore();
     }
   } else {
-    roundRectPath(ctx, 56, stripTopY, kpiW, stripCardH, 16);
+    roundRectPath(ctx, 56, stripTopY, contentW, stripCardH, 16);
     ctx.fillStyle = palette.elevatedBg;
     ctx.fill();
     ctx.strokeStyle = palette.border;
@@ -1412,12 +1337,12 @@ async function renderCoverPage({
         : 'INTERACTIVE CLINICAL ARCHIVE · VISIT THE LIVE PORTFOLIO LINK ABOVE FOR CASE UPDATES',
       DESIGN_PAGE_W / 2,
       stripTopY + stripCardH / 2,
-      kpiW - 64,
+      contentW - 64,
     );
     ctx.restore();
   }
 
-  // 6. Clean 56px Bottom Padded Footer
+  // 5. Clean 56px Bottom Padded Footer
   const footerLineY = DESIGN_PAGE_H - FOOTER_SAFE_HEIGHT;
   ctx.save();
   ctx.fillStyle = palette.border;
@@ -1436,7 +1361,7 @@ async function renderCoverPage({
   ctx.fillText(`Page 1 of ${totalPages}`, DESIGN_PAGE_W - 56, DESIGN_PAGE_H - FOOTER_SAFE_HEIGHT / 2);
   ctx.restore();
 
-  const dataUrl = canvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
+  const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
   canvas.width = 0;
   canvas.height = 0;
   return {
@@ -1480,6 +1405,9 @@ async function renderCasesPage({
   portfolio,
   slug,
   isArabic,
+  widthPx = PDF_PAGE_W,
+  heightPx = PDF_PAGE_H,
+  jpegQuality = PDF_JPEG_QUALITY,
 }) {
   const showcaseStyle = portfolio?.showcaseStyle || 'classic';
   const palette = getPdfThemePalette(showcaseStyle);
@@ -1490,10 +1418,10 @@ async function renderCasesPage({
   const clinicLabel = vis.clinicInfo !== false ? portfolio?.clinicName || '' : '';
 
   const canvas = document.createElement('canvas');
-  canvas.width = PDF_PAGE_W;
-  canvas.height = PDF_PAGE_H;
+  canvas.width = widthPx;
+  canvas.height = heightPx;
   const ctx = canvas.getContext('2d');
-  ctx.scale(PDF_PAGE_W / DESIGN_PAGE_W, PDF_PAGE_H / DESIGN_PAGE_H);
+  ctx.scale(widthPx / DESIGN_PAGE_W, heightPx / DESIGN_PAGE_H);
 
   ctx.fillStyle = palette.pageBg;
   ctx.fillRect(0, 0, DESIGN_PAGE_W, DESIGN_PAGE_H);
@@ -1799,7 +1727,7 @@ async function renderCasesPage({
   );
   ctx.restore();
 
-  const dataUrl = canvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
+  const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
   canvas.width = 0;
   canvas.height = 0;
   return {
@@ -1985,15 +1913,17 @@ function deliverPdfBlob(blob, fileName) {
 }
 
 /**
- * Generates and downloads a zero-server-load multi-page A4 Clinical Portfolio Lookbook PDF
- * styled in the active `portfolio.showcaseStyle` using already-loaded React Query data.
+ * Shared lookbook page renderer used by both the A4 PDF exporter and High-DPI JPEG Pack exporter.
  */
-export async function exportPortfolioPdf({
+export async function renderPortfolioLookbookPages({
   portfolio = {},
   cases = [],
   totalCasesCount,
   slug,
   isArabic = false,
+  widthPx = PDF_PAGE_W,
+  heightPx = PDF_PAGE_H,
+  jpegQuality = PDF_JPEG_QUALITY,
   onProgress,
 }) {
   const resolvedSlug = slug || portfolio?.slug || '';
@@ -2009,7 +1939,7 @@ export async function exportPortfolioPdf({
   const casePageCount = Math.ceil(exportedCases.length / 2);
   const totalPages = 1 + casePageCount;
 
-  const pdfPages = [];
+  const pages = [];
 
   // Page 1 — Studio Executive Brochure Cover & Highlights Preview
   onProgress?.({ current: 1, total: totalPages });
@@ -2017,15 +1947,17 @@ export async function exportPortfolioPdf({
     portfolio,
     sourceCases,
     exportedCases,
-    totalCasesCount: resolvedTotalCount,
     totalPages,
     slug: resolvedSlug,
     isArabic,
+    widthPx,
+    heightPx,
+    jpegQuality,
   });
-  pdfPages.push({
+  pages.push({
     jpegBytes: coverResult.jpegBytes,
-    widthPx: PDF_PAGE_W,
-    heightPx: PDF_PAGE_H,
+    widthPx,
+    heightPx,
     annotations: coverResult.annotations,
   });
   await new Promise((r) => setTimeout(r, 0));
@@ -2047,17 +1979,45 @@ export async function exportPortfolioPdf({
       portfolio,
       slug: resolvedSlug,
       isArabic,
+      widthPx,
+      heightPx,
+      jpegQuality,
     });
-    pdfPages.push({
+    pages.push({
       jpegBytes: pageResult.jpegBytes,
-      widthPx: PDF_PAGE_W,
-      heightPx: PDF_PAGE_H,
+      widthPx,
+      heightPx,
       annotations: pageResult.annotations,
     });
     await new Promise((r) => setTimeout(r, 0));
   }
 
-  const pdfBlob = buildPdfBlobFromJpegs(pdfPages);
+  return { pages, exportedCases, totalPages };
+}
+
+/**
+ * Generates and downloads a zero-server-load multi-page A4 Clinical Portfolio Lookbook PDF
+ * styled in the active `portfolio.showcaseStyle` using already-loaded React Query data.
+ */
+export async function exportPortfolioPdf({
+  portfolio = {},
+  cases = [],
+  totalCasesCount,
+  slug,
+  isArabic = false,
+  onProgress,
+}) {
+  const resolvedSlug = slug || portfolio?.slug || '';
+  const { pages, exportedCases, totalPages } = await renderPortfolioLookbookPages({
+    portfolio,
+    cases,
+    totalCasesCount,
+    slug: resolvedSlug,
+    isArabic,
+    onProgress,
+  });
+
+  const pdfBlob = buildPdfBlobFromJpegs(pages);
   const dentistName = portfolio?.dentist?.name || portfolio?.user?.name || '';
   const fileName = buildPortfolioPdfFileName(dentistName, resolvedSlug);
   deliverPdfBlob(pdfBlob, fileName);

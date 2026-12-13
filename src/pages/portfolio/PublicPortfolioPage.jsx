@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useLocation, Link, useOutletContext } from 'react-router-dom';
 import { User, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { usePublicPortfolio } from '../../hooks/usePortfolio';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta';
 import { useThemeStore } from '../../store/themeStore';
 import { getPortfolioTheme } from '../../utils/portfolioTheme';
+import { getPortfolioFontConfig } from '../../utils/portfolioFonts';
 import SEO from '../../components/common/SEO';
 
 // Portfolio Components
@@ -16,6 +17,7 @@ import PublicPortfolioInfo from '../../components/portfolio/public/PublicPortfol
 import PublicCaseShowcase from '../../components/portfolio/public/PublicCaseShowcase';
 import PublicProfilePhotoLightbox from '../../components/portfolio/public/PublicProfilePhotoLightbox';
 import BrandedPortfolioCover from '../../components/portfolio/public/BrandedPortfolioCover';
+import PortfolioFlipbookModal from '../../components/portfolio/PortfolioFlipbookModal';
 import { formatDoctorDisplayName } from '../../utils/portfolioFormatters';
 
 /**
@@ -42,7 +44,7 @@ function FilmstripDivider({ theme }) {
  * PublicPortfolioPage — Clinical portfolio showcase supporting 4 full-page architectures
  * and unified theme tokens end-to-end.
  */
-export default function PublicPortfolioPage() {
+export default function PublicPortfolioPage({ initialFlipbookOpen = false }) {
   const { slug } = useParams();
   const location = useLocation();
   const outletCtx = useOutletContext() || {};
@@ -54,12 +56,68 @@ export default function PublicPortfolioPage() {
   const [page, setPage] = useState(1);
   const [isExpanded, setIsExpanded] = useState(false);
   const [profilePhotoOpen, setProfilePhotoOpen] = useState(false);
+  const [flipbookOpen, setFlipbookOpen] = useState(false);
+  const [dismissedAutoFlipbook, setDismissedAutoFlipbook] = useState(false);
+  const [flipbookCases, setFlipbookCases] = useState(null);
+  const [openingFlipbook, setOpeningFlipbook] = useState(false);
   const limit = 12;
   const [selectedFilter, setSelectedFilter] = useState('All');
-  const { data, isLoading, error } = usePublicPortfolio(slug, page, limit, selectedFilter);
+  const [beforeAfterOnly, setBeforeAfterOnly] = useState(false);
+  const { data, isLoading, error } = usePublicPortfolio(slug, page, limit, selectedFilter, beforeAfterOnly);
 
   const showcaseStyle = data?.showcaseStyle || 'classic';
   const theme = getPortfolioTheme(showcaseStyle, isDark);
+  const fontConfig = getPortfolioFontConfig(data?.fontStyle, isArabic);
+
+  const fetchAllPublishedCases = useCallback(async () => {
+    const resolvedSlug = data?.slug || slug;
+    const publishedInMemory = (data?.cases || []).filter(
+      (c) => c?.isPublished !== false,
+    );
+    const unfilteredTotal =
+      outletCtx?.unfilteredTotalCasesCount ??
+      data?.pagination?.totalItems ??
+      publishedInMemory.length;
+
+    if (
+      resolvedSlug &&
+      publishedInMemory.length < 40 &&
+      unfilteredTotal > publishedInMemory.length
+    ) {
+      const res = await api.get(
+        `/api/portfolio/public/${encodeURIComponent(resolvedSlug)}?page=1&limit=40`,
+      );
+      const fetched = (res?.data?.cases || []).filter(
+        (c) => c?.isPublished !== false,
+      );
+      return {
+        cases: fetched.length > 0 ? fetched : publishedInMemory,
+        totalCasesCount:
+          typeof res?.data?.pagination?.totalItems === 'number'
+            ? res.data.pagination.totalItems
+            : unfilteredTotal,
+      };
+    }
+
+    return {
+      cases: publishedInMemory,
+      totalCasesCount: unfilteredTotal,
+    };
+  }, [data, slug, outletCtx?.unfilteredTotalCasesCount]);
+
+  const handleOpenFlipbook = useCallback(async () => {
+    if (!data?.allowFlipbook || openingFlipbook) return;
+    setOpeningFlipbook(true);
+    try {
+      const result = await fetchAllPublishedCases();
+      setFlipbookCases(result.cases || []);
+    } catch {
+      setFlipbookCases(data?.cases || []);
+    } finally {
+      setOpeningFlipbook(false);
+      setFlipbookOpen(true);
+    }
+  }, [data?.allowFlipbook, data?.cases, openingFlipbook, fetchAllPublishedCases]);
 
   useEffect(() => {
     if (typeof setLayoutShowcaseStyle === 'function' && data?.showcaseStyle) {
@@ -72,44 +130,15 @@ export default function PublicPortfolioPage() {
       setPortfolioPdfSource({
         slug,
         data,
-        fetchCasesForPdf: async () => {
-          const resolvedSlug = data?.slug || slug;
-          const publishedInMemory = (data?.cases || []).filter(
-            (c) => c?.isPublished !== false,
-          );
-          const unfilteredTotal =
-            outletCtx?.unfilteredTotalCasesCount ??
-            data?.pagination?.totalItems ??
-            publishedInMemory.length;
-
-          if (
-            resolvedSlug &&
-            publishedInMemory.length < 40 &&
-            unfilteredTotal > publishedInMemory.length
-          ) {
-            const res = await api.get(
-              `/api/portfolio/public/${encodeURIComponent(resolvedSlug)}?page=1&limit=40`,
-            );
-            const fetched = (res?.data?.cases || []).filter(
-              (c) => c?.isPublished !== false,
-            );
-            return {
-              cases: fetched.length > 0 ? fetched : publishedInMemory,
-              totalCasesCount:
-                typeof res?.data?.pagination?.totalItems === 'number'
-                  ? res.data.pagination.totalItems
-                  : unfilteredTotal,
-            };
-          }
-
-          return {
-            cases: publishedInMemory,
-            totalCasesCount: unfilteredTotal,
-          };
-        },
+        fetchCasesForPdf: fetchAllPublishedCases,
+        onOpenFlipbook: handleOpenFlipbook,
       });
     }
-  }, [slug, data, outletCtx?.unfilteredTotalCasesCount, setPortfolioPdfSource]);
+  }, [slug, data, fetchAllPublishedCases, handleOpenFlipbook, setPortfolioPdfSource]);
+
+  const isFlipbookActive =
+    Boolean(data?.allowFlipbook) &&
+    (flipbookOpen || (initialFlipbookOpen && !dismissedAutoFlipbook));
 
   const loadedDentistName = data?.dentist?.name;
   const formattedDoctorTitle = loadedDentistName
@@ -152,6 +181,17 @@ export default function PublicPortfolioPage() {
 
   const handleFilterChange = (type) => {
     setSelectedFilter(type);
+    setPage(1);
+  };
+
+  const handleToggleBeforeAfter = () => {
+    setBeforeAfterOnly((prev) => !prev);
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setBeforeAfterOnly(false);
+    setSelectedFilter('All');
     setPage(1);
   };
 
@@ -213,7 +253,11 @@ export default function PublicPortfolioPage() {
     visibility,
     onPhotoClick: () => setProfilePhotoOpen(true),
     showcaseStyle,
+    hideBranding: Boolean(data?.hideBranding),
     theme,
+    allowFlipbook: Boolean(data?.allowFlipbook),
+    onOpenFlipbook: handleOpenFlipbook,
+    isOpeningFlipbook: openingFlipbook,
   };
 
   const infoProps = {
@@ -237,6 +281,9 @@ export default function PublicPortfolioPage() {
     slug: resolvedSlug,
     selectedFilter,
     setSelectedFilter: handleFilterChange,
+    beforeAfterOnly,
+    onToggleBeforeAfter: handleToggleBeforeAfter,
+    onResetFilters: handleResetFilters,
     treatmentTypes: TREATMENT_TYPES,
     hasBeforeAfter: typeof data?.hasBeforeAfter === 'boolean' ? data.hasBeforeAfter : null,
     pagination,
@@ -245,6 +292,10 @@ export default function PublicPortfolioPage() {
     showcaseStyle,
     dentistName: dentist?.name || '',
     theme,
+    featuredVideo: data?.featuredVideo || null,
+    allowFlipbook: Boolean(data?.allowFlipbook),
+    onOpenFlipbook: handleOpenFlipbook,
+    isOpeningFlipbook: openingFlipbook,
   };
 
   const draftPreviewBanner = isDraftPreview && (
@@ -270,7 +321,13 @@ export default function PublicPortfolioPage() {
   );
 
   return (
-    <div className={`${theme.pageBg} min-h-screen pb-10 font-sans transition-colors duration-300 w-full max-w-full overflow-x-clip`}>
+    <div
+      style={{
+        fontFamily: fontConfig.bodyFont,
+        '--portfolio-heading-font': fontConfig.headingFont,
+      }}
+      className={`${theme.pageBg} portfolio-font-scope min-h-screen pb-10 transition-colors duration-300 w-full max-w-full overflow-x-clip`}
+    >
       <SEO
         title={`${formattedDoctorTitle} — ${portfolioSeoSuffix}`}
         description={metaDescription}
@@ -295,6 +352,7 @@ export default function PublicPortfolioPage() {
                   alt={`${formattedDoctorTitle} ${portfolioSeoSuffix}`}
                   className="w-full h-32 sm:h-40 rounded-2xl"
                   patternId="radiograph-split-cover"
+                  hideBranding={Boolean(data?.hideBranding)}
                   interactive
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090B]/75 via-transparent to-transparent" />
@@ -359,6 +417,21 @@ export default function PublicPortfolioPage() {
         photoUrl={dentist.profilePhoto?.url}
         dentistName={dentist.name}
         onClose={() => setProfilePhotoOpen(false)}
+      />
+
+      {/* ── Interactive Online Flipbook Reader ── */}
+      <PortfolioFlipbookModal
+        isOpen={isFlipbookActive}
+        onClose={() => {
+          setFlipbookOpen(false);
+          setDismissedAutoFlipbook(true);
+        }}
+        portfolio={data}
+        cases={flipbookCases || cases || []}
+        slug={resolvedSlug}
+        allowSavePdf={Boolean(data?.allowFlipbook)}
+        onSavePdf={outletCtx?.onSavePdf}
+        isExportingPdf={Boolean(outletCtx?.isExportingPdf)}
       />
     </div>
   );

@@ -4,6 +4,8 @@ import {
   getAdminDentistsApi,
   getRevenueStatsApi,
   getDentistProfileApi,
+  updateDentistByAdminApi,
+  deleteDentistCascadeApi,
   toggleDentistStatusApi,
   resetDentistPasswordApi,
   getAdminAnnouncementsApi,
@@ -13,6 +15,8 @@ import {
   getActiveAnnouncementApi,
   impersonateDentistApi,
   togglePortfolioStatusApi,
+  updateDentistSubscriptionApi,
+  seedFoundingDoctorsApi,
 } from '../api/admin';
 
 /**
@@ -52,6 +56,42 @@ export const useDentistProfile = (id) =>
     queryFn: () => getDentistProfileApi(id),
     enabled: !!id,
   });
+
+/**
+ * Update a dentist's profile fields and portfolio slug.
+ */
+export const useUpdateDentistByAdmin = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateDentistByAdminApi,
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dentists'] });
+      if (variables?.id) {
+        queryClient.invalidateQueries({ queryKey: ['admin', 'dentist', variables.id] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['publicPortfolio'] });
+      queryClient.invalidateQueries({ queryKey: ['publicCase'] });
+    },
+  });
+};
+
+/**
+ * Permanently delete a dentist and all associated data & Cloudinary media.
+ */
+export const useDeleteDentistCascade = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteDentistCascadeApi,
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dentists'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'revenue'] });
+      queryClient.removeQueries({ queryKey: ['admin', 'dentist', id] });
+      queryClient.invalidateQueries({ queryKey: ['publicPortfolio'] });
+      queryClient.invalidateQueries({ queryKey: ['publicCase'] });
+    },
+  });
+};
 
 /**
  * Toggle a dentist's status between 'active' and 'suspended'.
@@ -163,3 +203,37 @@ export const useActiveAnnouncement = () =>
     queryFn: getActiveAnnouncementApi,
     staleTime: 1000 * 60 * 5, // 5 minutes cache
   });
+
+/**
+ * Update a dentist's subscription (activate, extend, lifetime founding grant, or downgrade to starter).
+ */
+export const useUpdateDentistSubscription = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateDentistSubscriptionApi,
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dentists'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      if (variables?.id) {
+        queryClient.invalidateQueries({ queryKey: ['admin', 'dentist', variables.id] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['publicPortfolio'] });
+      queryClient.invalidateQueries({ queryKey: ['publicCase'] });
+    },
+  });
+};
+
+/**
+ * Verify & seed the 4 featured showcase doctors as Lifetime Founding Elite members.
+ */
+export const useSeedFoundingDoctors = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: seedFoundingDoctorsApi,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dentists'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      queryClient.invalidateQueries({ queryKey: ['publicPortfolio'] });
+    },
+  });
+};

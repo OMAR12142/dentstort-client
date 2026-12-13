@@ -63,7 +63,8 @@
     "updated": "تم تحديث المصروف بنجاح",
     "deleted": "تم حذف المصروف بنجاح",
     "createError": "فشل في إضافة المصروف",
-    "updateError": "فشل في تحديث المصروف"
+    "updateError": "فشل في تحديث المصروف",
+    "deleteError": "فشل في حذف المصروف"
   },
   "table": {
     "date": "التاريخ",
@@ -117,7 +118,8 @@
     "removeExpense": "حذف المصروف؟",
     "removeConfirmBtn": "حذف",
     "edit": "تعديل",
-    "delete": "حذف"
+    "delete": "حذف",
+    "resetFilters": "إعادة ضبط الفلاتر"
   },
   "validation": {
     "selectClinic": "يرجى اختيار العيادة",

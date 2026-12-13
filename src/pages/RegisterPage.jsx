@@ -76,6 +76,27 @@ export default function RegisterPage() {
     }
   });
 
+  // Persist selected upgrade plan & cycle from /pricing -> /register?plan=pro&cycle=annual
+  useState(() => {
+    const qPlan = searchParams.get('plan');
+    const qCycle = searchParams.get('cycle');
+    if (qPlan === 'pro' || qPlan === 'elite') {
+      try {
+        sessionStorage.setItem(
+          'dentstory_pending_upgrade',
+          JSON.stringify({
+            plan: qPlan,
+            cycle: ['monthly', 'quarterly', 'semiannual', 'annual'].includes(qCycle)
+              ? qCycle
+              : 'annual',
+          })
+        );
+      } catch {
+        // ignore storage error
+      }
+    }
+  });
+
   const clearError = (field) => {
     if (vErrors[field]) setVErrors((p) => ({ ...p, [field]: undefined }));
   };

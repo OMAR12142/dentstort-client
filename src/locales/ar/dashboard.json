@@ -33,6 +33,7 @@
     "timeframeTotalIncome": "إجمالي الدخل ({{timeframe}})",
     "timeframeSessions": "الجلسات ({{timeframe}})",
     "timeframeExpenses": "المصروفات ({{timeframe}})",
+    "includesFixedSalary": "يشمل {{amount}} ج.م راتب ثابت",
     "badgeFixed": "ثابت",
     "badgeHistory": "السجل",
     "badgeSpent": "منصرف",
@@ -71,7 +72,9 @@
     "overview": "نظرة عامة",
     "activity": "النشاط",
     "todaysShifts": "مناوبات اليوم",
-    "noClinicShiftsToday": "✨ لا توجد مناوبات عيادة اليوم. استمتع بيومك!",
+    "inShiftNow": "مناوبة نشطة الآن",
+    "manageClinics": "إدارة العيادات",
+    "noClinicShiftsToday": "لا توجد مناوبات عيادة مجدولة لليوم.",
     "clinicEarnings": "أرباح العيادات",
     "overviewTimeframe": "نظرة عامة",
     "timeframeOverview": "نظرة عامة ({{timeframe}})",
@@ -85,6 +88,7 @@
     "activeCount": "نشط",
     "activeBadge": "{{count}} نشطة",
     "noTasksYet": "لا توجد مهام بعد. توجه لصفحة المهام للبدء!",
+    "allCaughtUp": "أنجزت كل المهام! لا توجد مهام نشطة حالياً.",
     "goToTasks": "الذهاب للمهام",
     "viewAllActiveTasks": "عرض جميع المهام ({{count}} نشطة)",
     "manageTasks": "إدارة المهام",
@@ -104,8 +108,15 @@
     "logSession": "تسجيل جلسة",
     "addSession": "إضافة جلسة",
     "chatOnWhatsapp": "محادثة عبر واتساب",
+    "copyAddress": "نسخ العنوان",
+    "copied": "تم النسخ",
+    "toggleTaskComplete": "تحديد المهمة كمكتملة",
     "custom": "مخصص",
     "yesSaveSession": "نعم، احفظ الجلسة"
+  },
+  "toast": {
+    "taskCompleted": "تم إكمال المهمة بنجاح",
+    "taskUpdateError": "تعذّر تحديث حالة المهمة"
   },
   "placeholders": {
     "typeCustomCategory": "اكتب فئة مخصصة (مثال: تأمين)..."

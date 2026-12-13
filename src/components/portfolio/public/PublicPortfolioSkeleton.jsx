@@ -108,7 +108,7 @@ export default function PublicPortfolioSkeleton() {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5 lg:gap-6">
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}

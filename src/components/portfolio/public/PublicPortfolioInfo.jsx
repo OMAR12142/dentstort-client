@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, MapPin, MessageCircle } from 'lucide-react';
+import { Mail, Phone, MapPin, MessageCircle, ArrowUp, ArrowDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import WhatsAppIcon from '../../WhatsAppIcon';
 import { buildPortfolioContactLinks } from '../../../utils/portfolioFormatters';
@@ -72,9 +72,10 @@ export default function PublicPortfolioInfo({
           <button
             type="button"
             onClick={onToggleExpand}
-            className={`${theme.accentText} font-bold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer`}
+            className={`${theme.accentText} font-bold text-xs ${!isArabic ? 'uppercase tracking-wider' : ''} inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer`}
           >
-            {isExpanded ? `↑ ${t('public.showLess')}` : `↓ ${t('public.readFullBio')}`}
+            {isExpanded ? <ArrowUp size={13} className="shrink-0" /> : <ArrowDown size={13} className="shrink-0" />}
+            <span>{isExpanded ? t('public.showLess') : t('public.readFullBio')}</span>
           </button>
         )}
       </div>

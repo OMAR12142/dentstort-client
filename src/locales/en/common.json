@@ -9,10 +9,12 @@
     "expenses": "Expenses",
     "career": "Career",
     "portfolio": "Portfolio",
+    "pricing": "Pricing",
     "howToUse": "How to Use",
     "howItWorks": "How it Works",
     "features": "Features",
     "doctorPortfolio": "Doctor Portfolio",
+    "billing": "Billing & Plan",
     "support": "Support"
   },
   "theme": {
@@ -201,7 +203,8 @@
     "close": "Close (Esc)",
     "prevImage": "Previous image",
     "nextImage": "Next image",
-    "imageCounter": "Image {{current}} of {{total}}"
+    "imageCounter": "Image {{current}} of {{total}}",
+    "imageAlt": "Clinical photo {{index}}"
   },
   "notFound": {
     "title": "Page Not Found",
@@ -243,6 +246,36 @@
     "body": "Your access to DentStory has been temporarily suspended. This might be due to a pending payment or a violation of our terms. Please contact support to resolve this issue.",
     "contactSupport": "Contact Support",
     "logout": "Logout"
+  },
+  "imageEditor": {
+    "modalTitle": "Edit Clinical Photo",
+    "aspectLabel": "Crop",
+    "aspectFree": "Free",
+    "aspect43": "4:3",
+    "aspect11": "1:1",
+    "aspect169": "16:9",
+    "rotateLeft": "Rotate Left 90 deg",
+    "rotateRight": "Rotate Right 90 deg",
+    "flipHorizontal": "Mirror Flip Horizontal",
+    "flipVertical": "Flip Vertical",
+    "resetAll": "Reset All",
+    "brightness": "Brightness",
+    "contrast": "Contrast",
+    "skipKeepOriginal": "Skip & Keep Original",
+    "uploadOriginal": "Upload Original (Skip Edit)",
+    "saveAndNext": "Save & Next",
+    "saveAndUploadAll": "Save & Upload All ({{count}})",
+    "applyAndUpload": "Apply & Upload",
+    "editPhoto": "Edit & Crop",
+    "editShort": "Edit",
+    "editedBadge": "Edited",
+    "previewBadge": "Preview",
+    "stagedTitle": "Ready to Upload ({{count}})",
+    "stagedHint": "Tap Edit on any photo to crop, flip, or enhance before uploading.",
+    "uploadStagedBtn": "Upload Selected ({{count}})",
+    "coverStagedHint": "Crop/adjust or save your cover photo",
+    "saveCoverBtn": "Save Cover",
+    "savePhotoBtn": "Save Photo"
   },
   "logOut": "Log out"
 }

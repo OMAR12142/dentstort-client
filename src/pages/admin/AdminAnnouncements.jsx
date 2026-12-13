@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { 
   Bell, Plus, Trash2, ToggleLeft, ToggleRight, 
@@ -13,6 +13,7 @@ import {
   useDeleteAnnouncement 
 } from '../../hooks/useAdmin';
 import Card from '../../components/Card';
+import Modal from '../../components/Modal';
 import { CardSkeleton } from '../../components/Skeleton';
 import toast from 'react-hot-toast';
 
@@ -26,6 +27,7 @@ export default function AdminAnnouncements() {
   const deleteMutation = useDeleteAnnouncement();
 
   const [isFormVisible, setIsFormVisible] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     content: '',
@@ -83,7 +85,7 @@ export default function AdminAnnouncements() {
 
       <AnimatePresence>
         {isFormVisible && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
@@ -145,7 +147,7 @@ export default function AdminAnnouncements() {
                 </div>
               </form>
             </Card>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -193,10 +195,9 @@ export default function AdminAnnouncements() {
                       {ann.isActive ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
                     </button>
                     <button
-                      onClick={() => {
-                        if (confirm(t('announcements.deleteConfirmPrompt'))) deleteMutation.mutate(ann._id);
-                      }}
-                      className="btn btn-ghost btn-sm px-2 text-rose-500 hover:bg-rose-500/5 rounded-lg"
+                      type="button"
+                      onClick={() => setDeleteTargetId(ann._id)}
+                      className="btn btn-ghost btn-sm px-2 text-rose-500 hover:bg-rose-500/5 rounded-lg cursor-pointer"
                       aria-label={t('announcements.delete')}
                     >
                       <Trash2 size={18} />
@@ -208,6 +209,42 @@ export default function AdminAnnouncements() {
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        title={t('announcements.delete')}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-base-content/80">{t('announcements.deleteConfirmPrompt')}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteTargetId(null)}
+              className="btn btn-sm btn-ghost"
+            >
+              {t('common:actions.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={deleteMutation.isPending}
+              onClick={() => {
+                deleteMutation.mutate(deleteTargetId, {
+                  onSuccess: () => {
+                    toast.success(t('toast.announcementDeleted'));
+                    setDeleteTargetId(null);
+                  },
+                });
+              }}
+              className="btn btn-sm btn-error text-white"
+            >
+              {t('common:actions.delete')}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

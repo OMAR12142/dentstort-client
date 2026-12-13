@@ -30,6 +30,8 @@
   "noMedicalHistory": "لا يوجد تاريخ مرضي نشط",
   "patientOverview": "ملخص بيانات المريض",
   "pageOf": "صفحة {{page}} من {{total}}",
+  "deleteModalTitle": "تأكيد الحذف",
+  "sessionMediaAlt": "صورة الجلسة {{index}}",
   "deleteConfirm": "هل أنت متأكد من حذف المريض \"{{name}}\"؟ لا يمكن التراجع عن هذا الإجراء.",
   "deleteSessionConfirm": "هل أنت متأكد من حذف هذه الجلسة؟ لا يمكن التراجع عن هذا الإجراء.",
   "deletePatientPermanentConfirm": "هل أنت متأكد من حذف هذا المريض نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
@@ -69,6 +71,9 @@
     "addPatient": "إضافة مريض",
     "addNewPatient": "إضافة مريض جديد",
     "addSession": "إضافة جلسة",
+    "addSessionShort": "جلسة",
+    "viewProfile": "عرض الملف",
+    "resetFilters": "إعادة ضبط الفلاتر",
     "addPlanStep": "إضافة خطوة جديدة (مثل: تنظيف جير، حشو ضرس علوي، تحضير طربوش...)",
     "edit": "تعديل",
     "editPatient": "تعديل بيانات المريض",
@@ -90,6 +95,7 @@
     "adding": "جاري الإضافة...",
     "assignToClinic": "تعيين للعيادة",
     "readFullDetails": "عرض التفاصيل كاملة",
+    "showLess": "عرض أقل",
     "editSession": "تعديل الجلسة",
     "deleteSession": "حذف الجلسة",
     "editNote": "تعديل الملاحظة",
@@ -97,12 +103,27 @@
     "addStep": "إضافة خطوة",
     "editStep": "تعديل الخطوة",
     "deleteStep": "حذف الخطوة",
-    "clearCompleted": "حذف {{count}} مكتمل"
+    "clearCompleted": "حذف {{count}} مكتمل",
+    "whatsappShort": "واتساب",
+    "scheduleAppointment": "حجز موعد",
+    "scheduleShort": "موعد",
+    "logPayment": "تسجيل دفعة",
+    "publishToPortfolio": "نشر في البورتفوليو"
   },
+  "tabs": {
+    "sessionsTimeline": "سجل الجلسات",
+    "medicalAndAppointments": "البيانات الطبية والمواعيد"
+  },
+  "paymentSettlementNote": "سداد رصيد مستحق ({{amount}} {{currency}})",
   "validation": {
     "nameRequired": "الاسم مطلوب",
     "selectClinic": "يرجى اختيار العيادة",
     "commissionRequired": "نسبة العمولة مطلوبة"
+  },
+  "card": {
+    "sessions": "الجلسات",
+    "balance": "المتبقي",
+    "paid": "خالص"
   },
   "messages": {
     "clinicRequired": "لم يتم العثور على عيادات",
@@ -110,6 +131,10 @@
     "clinicRequiredFirst": "يجب إضافة العيادة التي تعمل بها أولاً لتتمكن من إضافة المرضى",
     "medicalHistoryTip": "افصل بين الحالات الطبية أو الأدوية بفاصلة (،)",
     "patientCompleted": "تم تحديد ملف المريض كمكتمل",
+    "statusUpdated": "تم تحديث حالة المريض إلى {{status}}",
+    "patientDeleted": "تم حذف المريض بنجاح",
+    "deleteFailed": "فشل في حذف المريض",
+    "saveFailed": "فشل في حفظ بيانات المريض",
     "removeStepConfirm": "هل تريد حذف هذه الخطوة من خطة العلاج؟",
     "removeCompletedStepsConfirm": "هل تريد حذف جميع الخطوات المكتملة؟"
   },
@@ -274,7 +299,11 @@
     "importBtn": "استيراد {{count}} مريض",
     "parseError": "فشل في قراءة الملف. تأكد أنه ملف CSV أو Excel صالح.",
     "importFailed": "فشل الاستيراد.",
-    "showingCount": "عرض {{shown}} من أصل {{total}}"
+    "showingCount": "عرض {{shown}} من أصل {{total}}",
+    "batchLimitHint": "باقة Pro تسمح باستيراد حتى {{limit}} مريض في الدفعة الواحدة.",
+    "limitExceededWarning": "يحتوي الملف على {{count}} صفاً، وهو يتجاوز حد باقتك البالغ {{limit}} صف في الدفعة. قم بالترقية إلى باقة إيليت للاستيراد غير المحدود.",
+    "defaultClinicLabel": "العيادة الافتراضية (للصفوف بدون عيادة)",
+    "noDefaultClinic": "— بدون تحديد —"
   },
   "emptyState": {
     "noNotes": "سجل الملاحظات فارغ",

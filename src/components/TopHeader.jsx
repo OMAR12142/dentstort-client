@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, Sun, Moon, LogOut, User, Settings, ChevronDown } from 'lucide-react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { Menu, Sun, Moon, LogOut, Settings, ChevronDown, CreditCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../store/authStore';
@@ -8,6 +8,7 @@ import { useThemeStore } from '../store/themeStore';
 import { useLogout } from '../hooks/useAuth';
 import AppLogo from './AppLogo';
 import LanguageSwitcher from './LanguageSwitcher';
+import PlanBadge from './subscription/PlanBadge';
 
 export default function TopHeader({ setMobileOpen }) {
   const { user } = useAuthStore();
@@ -48,8 +49,12 @@ export default function TopHeader({ setMobileOpen }) {
         </Link>
       </div>
 
-      {/* ── Right side: Theme & Dropdown ── */}
-      <div className="flex items-center gap-2 sm:gap-4">
+      {/* ── Right side: Plan Badge, Theme & Dropdown ── */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div className="hidden sm:flex items-center">
+          <PlanBadge />
+        </div>
+
         {/* Theme Toggle */}
         <button
           onClick={toggleTheme}
@@ -98,18 +103,32 @@ export default function TopHeader({ setMobileOpen }) {
           {/* Dropdown Menu */}
           <AnimatePresence>
             {dropdownOpen && (
-              <motion.div
+              <Motion.div
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
                 transition={{ duration: 0.15 }}
-                className="absolute right-0 mt-3 w-56 bg-base-100 border border-neutral-light rounded-xl shadow-xl overflow-hidden py-2"
+                className="absolute end-0 mt-3 w-56 bg-base-100 border border-neutral-light rounded-xl shadow-xl overflow-hidden py-2"
               >
-                {/* Mobile-only name display inside dropdown */}
-                <div className="sm:hidden px-4 py-3 border-b border-neutral-light/50 mb-2">
-                  <p className="text-sm font-bold text-base-content truncate">{user?.name}</p>
-                  <p className="text-xs text-base-content/60 truncate">{user?.email}</p>
+                {/* Mobile-only name & plan badge inside dropdown */}
+                <div className="sm:hidden px-4 py-3 border-b border-neutral-light/50 mb-2 space-y-2">
+                  <div>
+                    <p className="text-sm font-bold text-base-content truncate">{user?.name}</p>
+                    <p className="text-xs text-base-content/60 truncate">{user?.email}</p>
+                  </div>
+                  <PlanBadge />
                 </div>
+
+                {user?.role !== 'admin' && (
+                  <Link
+                    to="/billing"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-base-content/80 hover:text-primary hover:bg-primary/5 transition-colors"
+                  >
+                    <CreditCard size={18} />
+                    {t('nav.billing', 'Billing & Plan')}
+                  </Link>
+                )}
 
                 <Link
                   to="/profile"
@@ -132,7 +151,7 @@ export default function TopHeader({ setMobileOpen }) {
                   <LogOut size={18} />
                   {t('logOut', 'Log out')}
                 </button>
-              </motion.div>
+              </Motion.div>
             )}
           </AnimatePresence>
         </div>

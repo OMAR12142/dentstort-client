@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { X, Download, Loader2, Sparkles, Check, Image as ImageIcon } from 'lucide-react';
+import { X, Download, Loader2, Sparkles, Check, Image as ImageIcon, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { usePlan } from '../../hooks/usePlan';
 import { renderCasePosterDataUrl, exportCasePoster } from '../../utils/exportCasePoster';
 
 const POSTER_STYLES = [
@@ -24,8 +25,10 @@ export default function CasePosterPreviewModal({
   clinicName = '',
   onApplyStyle = null,
 }) {
-  const { t, i18n } = useTranslation('portfolio');
+  const { t, i18n } = useTranslation(['portfolio', 'subscription']);
   const isArabic = i18n.language?.startsWith('ar');
+  const { can, openUpgradeModal } = usePlan();
+  const canDownloadPoster = can('allowPosterDownload');
 
   const resolvedInitial =
     initialStyle && initialStyle !== 'inherit' ? initialStyle : 'classic';
@@ -196,7 +199,12 @@ export default function CasePosterPreviewModal({
         </div>
 
         {/* Live 4:5 Poster Preview Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-base-300/30 flex items-center justify-center min-h-[260px]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-base-300/30 flex flex-col items-center justify-center min-h-[260px] gap-3">
+          {!canDownloadPoster && (
+            <div className="w-full max-w-md rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300 text-center">
+              {t('subscription:gates.previewAllowedNote')}
+            </div>
+          )}
           {isRendering ? (
             <div className="aspect-[4/5] w-full max-w-[340px] sm:max-w-[380px] rounded-xl bg-base-100 border border-neutral-light shadow-inner flex flex-col items-center justify-center gap-3 p-6 text-center">
               <Loader2 size={28} className="animate-spin text-primary" />
@@ -244,19 +252,35 @@ export default function CasePosterPreviewModal({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={isRendering || isDownloading}
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-content hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all cursor-pointer disabled:opacity-50"
-            >
-              {isDownloading ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Download size={14} />
-              )}
-              <span>{t('editor.downloadPosterDimensions', 'Download PNG (1080×1350)')}</span>
-            </button>
+            {!canDownloadPoster ? (
+              <button
+                type="button"
+                onClick={() =>
+                  openUpgradeModal({
+                    defaultPlan: 'pro',
+                    triggerFeature: 'allowPosterDownload',
+                  })
+                }
+                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-content hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all cursor-pointer"
+              >
+                <Lock size={14} />
+                <span>{t('subscription:gates.unlockPosterDownload')}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={isRendering || isDownloading}
+                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-content hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {isDownloading ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Download size={14} />
+                )}
+                <span>{t('editor.downloadPosterDimensions', 'Download PNG (1080×1350)')}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -75,6 +75,21 @@ export const useAuthStore = create((set) => ({
     set({ user });
   },
 
+  updateSubscriptionState: (payload = {}) => {
+    set((state) => {
+      if (!state.user) return state;
+      const nextUser = {
+        ...state.user,
+        ...(payload.subscription !== undefined ? { subscription: payload.subscription } : {}),
+        ...(payload.planSummary !== undefined ? { planSummary: payload.planSummary } : {}),
+      };
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('gd_user', JSON.stringify(nextUser));
+      }
+      return { user: nextUser };
+    });
+  },
+
   exitShadowMode: () => {
     const adminUser = safeParseStoredUser('gd_admin_user');
     const adminToken = localStorage.getItem('gd_admin_token');

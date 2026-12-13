@@ -30,6 +30,8 @@
   "noMedicalHistory": "No active medical history",
   "patientOverview": "Patient Overview",
   "pageOf": "Page {{page}} of {{total}}",
+  "deleteModalTitle": "Confirm Deletion",
+  "sessionMediaAlt": "Session photo {{index}}",
   "deleteConfirm": "Are you sure you want to delete patient \"{{name}}\"? This action cannot be undone.",
   "deleteSessionConfirm": "Are you sure you want to delete this session? This action cannot be undone.",
   "deletePatientPermanentConfirm": "Are you sure you want to delete this patient permanently? This action cannot be undone.",
@@ -69,6 +71,9 @@
     "addPatient": "Add Patient",
     "addNewPatient": "Add New Patient",
     "addSession": "Add Session",
+    "addSessionShort": "Session",
+    "viewProfile": "View Profile",
+    "resetFilters": "Reset Filters",
     "addPlanStep": "Add new step (e.g. Scaling, Upper Right Molar Fill, Crown Prep...)",
     "edit": "Edit",
     "editPatient": "Edit Patient",
@@ -90,6 +95,7 @@
     "adding": "Adding...",
     "assignToClinic": "Assign to Clinic",
     "readFullDetails": "Read Full Details",
+    "showLess": "Show Less",
     "editSession": "Edit session",
     "deleteSession": "Delete session",
     "editNote": "Edit note",
@@ -97,12 +103,27 @@
     "addStep": "Add Step",
     "editStep": "Edit step",
     "deleteStep": "Delete step",
-    "clearCompleted": "Clear {{count}} done"
+    "clearCompleted": "Clear {{count}} done",
+    "whatsappShort": "WhatsApp",
+    "scheduleAppointment": "Schedule Appointment",
+    "scheduleShort": "Schedule",
+    "logPayment": "Log Payment",
+    "publishToPortfolio": "Publish to Portfolio"
   },
+  "tabs": {
+    "sessionsTimeline": "Sessions Timeline",
+    "medicalAndAppointments": "Medical Info & Appointments"
+  },
+  "paymentSettlementNote": "Balance payment settlement ({{amount}} {{currency}})",
   "validation": {
     "nameRequired": "Name is required",
     "selectClinic": "Please select a clinic",
     "commissionRequired": "Commission % is required"
+  },
+  "card": {
+    "sessions": "Sessions",
+    "balance": "Balance",
+    "paid": "Paid"
   },
   "messages": {
     "clinicRequired": "No Clinics Found",
@@ -110,6 +131,10 @@
     "clinicRequiredFirst": "You must add a clinic that you work in first to add patients",
     "medicalHistoryTip": "Separate multiple conditions or drugs with commas",
     "patientCompleted": "Patient file marked as completed",
+    "statusUpdated": "Patient status updated to {{status}}",
+    "patientDeleted": "Patient removed successfully",
+    "deleteFailed": "Failed to delete patient",
+    "saveFailed": "Failed to save patient",
     "removeStepConfirm": "Remove this step from the treatment plan?",
     "removeCompletedStepsConfirm": "Remove all completed steps?"
   },
@@ -274,7 +299,11 @@
     "importBtn": "Import {{count}} Patients",
     "parseError": "Failed to parse file. Ensure it's a valid CSV or Excel.",
     "importFailed": "Import failed.",
-    "showingCount": "Showing {{shown}} of {{total}}"
+    "showingCount": "Showing {{shown}} of {{total}}",
+    "batchLimitHint": "Pro plan allows up to {{limit}} patients per batch.",
+    "limitExceededWarning": "Your file has {{count}} rows, exceeding your plan limit of {{limit}} rows per batch. Upgrade to Elite for unlimited imports.",
+    "defaultClinicLabel": "Default Clinic (for rows without clinic)",
+    "noDefaultClinic": "— None selected —"
   },
   "emptyState": {
     "noNotes": "Note history is empty",

@@ -46,6 +46,7 @@ export default function BrandedPortfolioCover({
   className = 'w-full h-48 sm:h-60 md:h-64 rounded-2xl',
   compact = false,
   interactive = true,
+  hideBranding = false,
   patternId = 'dentstory-cover-grid',
   children,
 }) {
@@ -137,58 +138,61 @@ export default function BrandedPortfolioCover({
             />
           </svg>
 
-          {/* Architectural DentStory Tooth Emblem + Brand Signature (End Side, Opposite Avatar) */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none select-none absolute top-1/2 -translate-y-1/2 ${
-              compact ? 'end-4' : 'end-4 sm:end-10 md:end-14'
-            } flex items-center gap-2 sm:gap-4 ${
-              isLightPreset
-                ? 'text-slate-900 opacity-[0.12] dark:text-white dark:opacity-[0.14]'
-                : 'text-white opacity-[0.15]'
-            }`}
-          >
-            <DentStoryToothIcon
-              className={compact ? 'w-10 h-10 sm:w-12 sm:h-12' : 'w-12 h-12 sm:w-20 sm:h-20'}
-            />
-            <div className="flex flex-col">
-              <span
-                className={`font-black uppercase leading-none tracking-[0.22em] ${
-                  compact ? 'text-base sm:text-xl' : 'text-lg sm:text-3xl md:text-4xl'
-                }`}
-              >
-                DENTSTORY
-              </span>
-              <span
-                className={`mt-1 font-bold uppercase tracking-[0.26em] ${
-                  compact ? 'text-[7px]' : 'text-[8px] sm:text-[10px]'
-                }`}
-              >
-                FOR DENTIST PORTFOLIO
-              </span>
+          {/* Architectural DentStory Tooth Emblem + Brand Signature (hidden when hideBranding is enabled) */}
+          {!hideBranding && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none select-none absolute top-1/2 -translate-y-1/2 ${
+                compact ? 'end-4' : 'end-4 sm:end-10 md:end-14'
+              } flex items-center gap-2 sm:gap-4 ${
+                isLightPreset
+                  ? 'text-slate-900 opacity-[0.12] dark:text-white dark:opacity-[0.14]'
+                  : 'text-white opacity-[0.15]'
+              }`}
+            >
+              <DentStoryToothIcon
+                className={compact ? 'w-10 h-10 sm:w-12 sm:h-12' : 'w-12 h-12 sm:w-20 sm:h-20'}
+              />
+              <div className="flex flex-col">
+                <span
+                  className={`font-black uppercase leading-none tracking-[0.22em] ${
+                    compact ? 'text-base sm:text-xl' : 'text-lg sm:text-3xl md:text-4xl'
+                  }`}
+                >
+                  DENTSTORY
+                </span>
+                <span
+                  className={`mt-1 font-bold uppercase tracking-[0.26em] ${
+                    compact ? 'text-[7px]' : 'text-[8px] sm:text-[10px]'
+                  }`}
+                >
+                  FOR DENTIST PORTFOLIO
+                </span>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-white/5 dark:from-black/35" />
         </>
       )}
 
-      {/* Clickable Frosted-Glass DentStory Marketing Pill (Top-End Corner) */}
-      {interactive ? (
-        <a
-          href="/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group/brand absolute top-2.5 sm:top-3.5 end-2.5 sm:end-3.5 z-10 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-black/45 hover:bg-black/65 text-white border border-white/20 backdrop-blur-md shadow-sm transition-all"
-          title={`DentStory — ${t('public.createYours')}`}
-        >
-          {pillContent}
-        </a>
-      ) : (
-        <div className="group/brand absolute top-2.5 sm:top-3 end-2.5 sm:end-3 z-10 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-black/45 text-white border border-white/20 backdrop-blur-md shadow-sm">
-          {pillContent}
-        </div>
-      )}
+      {/* Clickable Frosted-Glass DentStory Marketing Pill (hidden when hideBranding is enabled) */}
+      {!hideBranding &&
+        (interactive ? (
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group/brand absolute top-2.5 sm:top-3.5 end-2.5 sm:end-3.5 z-10 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-black/45 hover:bg-black/65 text-white border border-white/20 backdrop-blur-md shadow-sm transition-all"
+            title={`DentStory — ${t('public.createYours')}`}
+          >
+            {pillContent}
+          </a>
+        ) : (
+          <div className="group/brand absolute top-2.5 sm:top-3 end-2.5 sm:end-3 z-10 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-black/45 text-white border border-white/20 backdrop-blur-md shadow-sm">
+            {pillContent}
+          </div>
+        ))}
 
       {children}
     </div>

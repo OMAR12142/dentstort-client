@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
+import { useUpgradeModalStore } from '../store/upgradeModalStore';
 
 const envUrl = import.meta.env?.VITE_API_URL;
 const safeBaseUrl = (!envUrl || envUrl === 'undefined' || envUrl === '/') ? '' : envUrl.replace(/\/+$/, '');
@@ -74,6 +75,25 @@ api.interceptors.response.use(
       useAuthStore.getState().logout();
       // Force hard redirect (works outside React tree)
       window.location.href = '/suspended';
+      return Promise.reject(error);
+    }
+
+    // ── Plan Limit / Feature Gate Handler ──
+    if (
+      error.response?.status === 403 &&
+      (error.response?.data?.code === 'PLAN_LIMIT_REACHED' ||
+        error.response?.data?.code === 'PLAN_UPGRADE_REQUIRED')
+    ) {
+      const payload = error.response.data;
+      useUpgradeModalStore.getState().openUpgradeModal({
+        defaultPlan: payload.requiredPlan === 'elite' ? 'elite' : 'pro',
+        triggerFeature: payload.feature || null,
+        triggerMessage: payload.message || '',
+        quotaInfo:
+          payload.limit !== undefined
+            ? { current: payload.current, limit: payload.limit, feature: payload.feature }
+            : null,
+      });
       return Promise.reject(error);
     }
 

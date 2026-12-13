@@ -128,4 +128,10 @@
     display: none;
     /* Chrome, Safari */
   }
+
+  .portfolio-font-scope h1,
+  .portfolio-font-scope h2,
+  .portfolio-font-scope h3 {
+    font-family: var(--portfolio-heading-font, inherit);
+  }
 }

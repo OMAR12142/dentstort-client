@@ -1,49 +1,71 @@
 import { useState, useMemo } from 'react';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Receipt,
   Plus,
   Filter,
   Pencil,
   Trash2,
-  X,
   Loader2,
-  Package,
-  Users,
-  Coffee,
   Building2,
   CalendarDays,
-  DollarSign,
   ChevronDown,
-  AlertCircle,
   ArrowLeft,
   Search,
-  FlaskConical,
-  CheckCircle2,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
-import { useExpenses, useCreateExpense, useUpdateExpense, useDeleteExpense } from '../hooks/useExpenses';
+import { useExpenses, useDeleteExpense } from '../hooks/useExpenses';
 import { useClinics } from '../hooks/useClinics';
+import { usePlan } from '../hooks/usePlan';
+import { PlanLockPill, TeaserBlurOverlay } from '../components/subscription/PlanTeaserGate';
+import ExpenseFormModal from '../components/expenses/ExpenseFormModal';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CONFIG } from '../utils/expenseCategories';
+import { generateExpensesCsvReport } from '../utils/exportReport';
+import { toLocalDateString } from '../utils/dateUtils';
 import SEO from '../components/common/SEO';
-
-const CATEGORIES = ['Material', 'Salaries', 'Lab', 'Other'];
-
-const CATEGORY_CONFIG = {
-  Material: { icon: Package, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20', badge: 'bg-blue-500/10 text-blue-600' },
-  Salaries: { icon: Users, color: 'text-emerald-500', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', badge: 'bg-emerald-500/10 text-emerald-600' },
-  Lab: { icon: FlaskConical, color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-purple-500/20', badge: 'bg-purple-500/10 text-purple-600' },
-  Other: { icon: Coffee, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20', badge: 'bg-amber-500/10 text-amber-600' },
-};
 
 const TIMEFRAME_KEYS = ['monthly', 'yearly', 'all'];
 
+const STARTER_RECORDS_TEASER = [
+  {
+    _id: 'tr-1',
+    category: 'Material',
+    description: 'Composite Resin & Bonding Refill',
+    amount: 4200,
+    date: new Date().toISOString(),
+    clinic_id: { name: 'Maadi Dental Center' },
+  },
+  {
+    _id: 'tr-2',
+    category: 'Lab',
+    description: 'Full Contour Zirconia Lab Case',
+    amount: 3400,
+    date: new Date().toISOString(),
+    clinic_id: { name: 'Zamalek Smile Studio' },
+  },
+  {
+    _id: 'tr-3',
+    category: 'Salaries',
+    description: 'Dental Assistant Monthly Shift Stipend',
+    amount: 5500,
+    date: new Date().toISOString(),
+    clinic_id: { name: 'Maadi Dental Center' },
+  },
+];
+
 export default function ExpenseRecordsPage() {
-  const { t, i18n } = useTranslation(['expenses', 'common']);
+  const { t, i18n } = useTranslation(['expenses', 'common', 'analytics', 'subscription']);
   const isRtl = i18n.language?.startsWith('ar');
   const dateLocale = isRtl ? 'ar-EG' : 'en-GB';
   const monthHeaderLocale = isRtl ? 'ar-EG' : 'en-US';
+  const numberLocale = isRtl ? 'ar-EG' : 'en-US';
   const navigate = useNavigate();
+  const { can, openUpgradeModal } = usePlan();
+  const canFinancial = can('allowFinancialAnalytics');
+  const canExport = can('allowFinancialExports');
 
   const [timeframe, setTimeframe] = useState('all');
   const [filterClinic, setFilterClinic] = useState('');
@@ -66,8 +88,8 @@ export default function ExpenseRecordsPage() {
 
     const now = new Date();
     if (timeframe === 'monthly') {
-      f.startDate = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-      f.endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+      f.startDate = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
+      f.endDate = toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0));
     } else if (timeframe === 'yearly') {
       f.startDate = `${now.getFullYear()}-01-01`;
       f.endDate = `${now.getFullYear()}-12-31`;
@@ -75,28 +97,37 @@ export default function ExpenseRecordsPage() {
     return f;
   }, [page, filterClinic, filterCategory, timeframe]);
 
-  const { data: expenseData, isLoading } = useExpenses(listFilters);
-  const { mutate: deleteExpenseFn } = useDeleteExpense();
+  const { data: expenseData, isLoading } = useExpenses(listFilters, { enabled: canFinancial });
+  const { mutate: deleteExpenseFn, isPending: isDeleting } = useDeleteExpense();
 
-  const expenses = expenseData?.expenses || [];
-  const pagination = expenseData?.pagination || {};
-
+  const pagination = canFinancial ? expenseData?.pagination || {} : {};
   const [collapsedMonths, setCollapsedMonths] = useState({});
 
   const toggleMonth = (key) =>
     setCollapsedMonths((prev) => ({ ...prev, [key]: !prev[key] }));
 
+  const hasActiveFilters = Boolean(searchQuery.trim() || filterClinic || filterCategory || timeframe !== 'all');
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setFilterClinic('');
+    setFilterCategory('');
+    setTimeframe('all');
+    setPage(1);
+  };
+
   const filteredExpenses = useMemo(() => {
-    if (!searchQuery.trim()) return expenses;
+    const baseList = canFinancial ? expenseData?.expenses || [] : STARTER_RECORDS_TEASER;
+    if (!searchQuery.trim()) return baseList;
     const q = searchQuery.toLowerCase();
-    return expenses.filter(
+    return baseList.filter(
       (exp) =>
         (exp.description || '').toLowerCase().includes(q) ||
         (exp.category || '').toLowerCase().includes(q) ||
         (exp.clinic_id?.name || '').toLowerCase().includes(q) ||
-        String(exp.amount).includes(q)
+        String(exp.amount).includes(q),
     );
-  }, [expenses, searchQuery]);
+  }, [canFinancial, expenseData?.expenses, searchQuery]);
 
   const groupedExpenses = useMemo(() => {
     const groups = {};
@@ -121,121 +152,201 @@ export default function ExpenseRecordsPage() {
 
   const grandTotal = useMemo(
     () => filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0),
-    [filteredExpenses]
+    [filteredExpenses],
   );
 
   const handleDelete = (id) => {
     deleteExpenseFn(id, { onSuccess: () => setDeleteConfirm(null) });
   };
 
+  const handleExportCsv = () => {
+    if (!canFinancial) {
+      openUpgradeModal({ defaultPlan: 'pro', triggerFeature: 'allowFinancialAnalytics' });
+      return;
+    }
+    if (!canExport) {
+      openUpgradeModal({ defaultPlan: 'elite', triggerFeature: 'allowFinancialExports' });
+      return;
+    }
+    const categoryLabels = {};
+    EXPENSE_CATEGORIES.forEach((c) => {
+      categoryLabels[c] = t(`categories.${c}`);
+    });
+    generateExpensesCsvReport({
+      expenses: filteredExpenses,
+      periodLabel: t(`timeframe.${timeframe}`),
+      totalAmount: grandTotal,
+      isArabic: isRtl,
+      currencyLabel: t('common:currency'),
+      categoryLabels,
+      labels: {
+        csvSuccess: t('analytics:export.csvSuccess', isRtl ? 'تم تحميل ملف Excel / CSV بنجاح!' : 'CSV Report downloaded successfully!'),
+        csvError: t('analytics:export.csvError', isRtl ? 'تعذر إنشاء ملف CSV.' : 'Failed to generate CSV report.'),
+      },
+    });
+  };
+
   return (
-    <div className="max-w-full overflow-x-hidden space-y-6 animate-in fade-in duration-500">
+    <div className="max-w-full overflow-x-hidden space-y-6">
       <SEO title={`${t('recordsTitle')} | DentStory`} />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-neutral-light/30">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-neutral-light/50">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => navigate('/expenses')}
-              className="w-9 h-9 rounded-xl bg-base-200 border border-base-content/10 flex items-center justify-center hover:bg-base-300 transition-colors"
+              className="w-9 h-9 rounded-xl bg-base-200 border border-neutral-light flex items-center justify-center hover:bg-base-300 transition-colors cursor-pointer shrink-0"
               title={t('actions.backToExpenses')}
+              aria-label={t('actions.backToExpenses')}
             >
-              <ArrowLeft size={16} className="text-base-content/60 rtl:rotate-180" />
+              <ArrowLeft size={16} className="text-base-content/70 rtl:rotate-180" />
             </button>
-            <div className="w-2 h-8 bg-error rounded-full" />
+            <div className="w-2 h-8 bg-error rounded-full shrink-0" />
             <h1 className={`text-2xl sm:text-3xl font-black text-base-content tracking-tight ${isRtl ? '' : 'uppercase italic'}`}>
               {t('recordsTitle')}
             </h1>
           </div>
-          <p className="text-base-content/50 text-sm font-medium ms-14">
+          <p className="text-base-content/65 text-sm font-medium ms-14">
             {t('recordsSubtitle')}
           </p>
         </div>
 
-        <button
-          onClick={() => setAddModal(true)}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/20 active:scale-95"
-        >
-          <Plus size={16} />
-          {t('actions.addExpense')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {filteredExpenses.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-base-200 border border-neutral-light text-base-content text-xs sm:text-sm font-bold hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
+            >
+              <FileSpreadsheet size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{t('analytics:actions.csvSpreadsheet')}</span>
+              {!canExport && <PlanLockPill requiredPlan="elite" />}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (!canFinancial) {
+                openUpgradeModal({ defaultPlan: 'pro', triggerFeature: 'allowFinancialAnalytics' });
+                return;
+              }
+              setAddModal(true);
+            }}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-error text-white text-xs sm:text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/20 cursor-pointer"
+          >
+            <Plus size={16} />
+            <span>{t('actions.addExpense')}</span>
+            {!canFinancial && (
+              <PlanLockPill requiredPlan="pro" className="bg-white/20 text-white border-white/30" />
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Filters + Search Bar */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white dark:bg-base-200/50 p-2 rounded-2xl border border-slate-200 dark:border-neutral-light/50 shadow-sm">
-          <div className={`px-3 py-1.5 flex items-center gap-2 text-[10px] font-black text-base-content/40 sm:border-e border-slate-200 dark:border-neutral-light/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 bg-base-200/70 p-2.5 rounded-2xl border border-neutral-light">
+          <div className={`px-2.5 py-1 flex items-center gap-2 text-[10px] font-black text-base-content/60 sm:border-e border-neutral-light shrink-0 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
             <Filter size={12} />
-            {t('filters')}
+            <span>{t('filters')}</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center flex-1">
             <select
               value={timeframe}
-              onChange={(e) => { setTimeframe(e.target.value); setPage(1); }}
-              className={`select select-sm font-black text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none ${isRtl ? '' : 'uppercase tracking-widest'}`}
+              onChange={(e) => {
+                setTimeframe(e.target.value);
+                setPage(1);
+              }}
+              className={`select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-base-100 border border-neutral-light ${isRtl ? '' : 'uppercase tracking-wider'}`}
             >
               {TIMEFRAME_KEYS.map((tf) => (
-                <option key={tf} value={tf}>{t(`timeframe.${tf}`)}</option>
+                <option key={tf} value={tf}>
+                  {t(`timeframe.${tf}`)}
+                </option>
               ))}
             </select>
 
             <select
               value={filterClinic}
-              onChange={(e) => { setFilterClinic(e.target.value); setPage(1); }}
-              className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
+              onChange={(e) => {
+                setFilterClinic(e.target.value);
+                setPage(1);
+              }}
+              className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-base-100 border border-neutral-light max-w-full sm:max-w-[180px]"
             >
               <option value="">{t('filter.allClinics')}</option>
               {clinics.map((c) => (
-                <option key={c._id} value={c._id}>{c.name}</option>
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
               ))}
             </select>
 
             <select
               value={filterCategory}
-              onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}
-              className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
+              onChange={(e) => {
+                setFilterCategory(e.target.value);
+                setPage(1);
+              }}
+              className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-base-100 border border-neutral-light"
             >
               <option value="">{t('filter.allCategories')}</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>{t(`categories.${cat}`)}</option>
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {t(`categories.${cat}`)}
+                </option>
               ))}
             </select>
 
             {/* Search */}
             <div className="relative flex-1 min-w-[180px]">
-              <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/30" />
+              <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/50" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('search.placeholder')}
-                className="w-full ps-9 pe-3 py-1.5 rounded-xl bg-slate-100 dark:bg-base-200 border border-slate-200 dark:border-base-content/10 text-xs font-medium text-base-content placeholder:text-base-content/30 focus:outline-none focus:ring-2 focus:ring-error/20 focus:border-error/30 transition-all"
+                className="w-full ps-9 pe-3 py-1.5 rounded-xl bg-base-100 border border-neutral-light text-xs font-medium text-base-content placeholder:text-base-content/45 focus:outline-none focus:ring-2 focus:ring-error/20 focus:border-error/40 transition-all"
               />
             </div>
           </div>
         </div>
 
         {/* Stats Strip */}
-        <div className="flex flex-wrap items-center gap-4 px-2">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 px-2 tabular-nums">
           <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-black text-base-content/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('common:labels.total')}</span>
-            <span className="text-sm font-black text-error">{grandTotal.toLocaleString()} <span className="text-[10px] font-bold opacity-50">{t('common:currency')}</span></span>
+            <span className={`text-[10px] font-black text-base-content/55 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+              {t('common:labels.total')}
+            </span>
+            <span className="text-sm font-black text-error">
+              {grandTotal.toLocaleString(numberLocale)}{' '}
+              <span className="text-[10px] font-bold opacity-75">{t('common:currency')}</span>
+            </span>
           </div>
-          <div className="w-px h-4 bg-base-content/10" />
+          <div className="w-px h-4 bg-base-content/15" />
           <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-black text-base-content/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('stats.records')}</span>
-            <span className="text-sm font-bold text-base-content/70">{filteredExpenses.length}</span>
+            <span className={`text-[10px] font-black text-base-content/55 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+              {t('stats.records')}
+            </span>
+            <span className="text-sm font-bold text-base-content/80">
+              {filteredExpenses.length.toLocaleString(numberLocale)}
+            </span>
           </div>
-          <div className="w-px h-4 bg-base-content/10" />
+          <div className="w-px h-4 bg-base-content/15" />
           <div className="flex items-center gap-2">
-            <span className={`text-[10px] font-black text-base-content/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{t('stats.months')}</span>
-            <span className="text-sm font-bold text-base-content/70">{groupedExpenses.length}</span>
+            <span className={`text-[10px] font-black text-base-content/55 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+              {t('stats.months')}
+            </span>
+            <span className="text-sm font-bold text-base-content/80">
+              {groupedExpenses.length.toLocaleString(numberLocale)}
+            </span>
           </div>
           {pagination.totalItems > limit && (
             <>
-              <div className="w-px h-4 bg-base-content/10" />
-              <span className="text-[10px] font-bold text-base-content/40">
+              <div className="w-px h-4 bg-base-content/15" />
+              <span className="text-[11px] font-bold text-base-content/60">
                 {t('stats.showing', { shown: filteredExpenses.length, total: pagination.totalItems })}
               </span>
             </>
@@ -243,182 +354,228 @@ export default function ExpenseRecordsPage() {
         </div>
       </div>
 
-      {/* Records List */}
-      <div className="bg-base-200 border border-base-content/10 rounded-2xl overflow-hidden">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="animate-spin text-primary" size={28} />
-          </div>
-        ) : filteredExpenses.length === 0 ? (
-          <div className="text-center py-20 px-4 bg-gradient-to-b from-base-200 to-base-100">
-            <div className="relative w-24 h-24 mx-auto mb-5">
-              <div className="absolute inset-0 bg-base-content/5 rounded-full animate-pulse" />
-              <div className="relative w-full h-full rounded-full bg-base-100 shadow-xl border border-base-content/5 flex items-center justify-center">
-                <Search size={36} className="text-base-content/20" />
+      {(() => {
+        const recordsBody = (
+          <div className="bg-base-200 border border-neutral-light rounded-2xl overflow-hidden shadow-sm">
+            {isLoading && canFinancial ? (
+              <div className="flex items-center justify-center py-20">
+                <Loader2 className="animate-spin text-primary" size={28} />
               </div>
-            </div>
-            <h3 className="text-xl font-black text-base-content tracking-tight mb-2">
-              {searchQuery ? t('search.noMatch') : t('search.noRecords')}
-            </h3>
-            <p className="text-sm font-medium text-base-content/50 max-w-sm mx-auto mb-8 leading-relaxed">
-              {searchQuery
-                ? t('search.noMatchDesc', { query: searchQuery })
-                : t('search.noRecordsDesc')}
-            </p>
-            {!searchQuery && (
-              <button
-                onClick={() => setAddModal(true)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/30 hover:-translate-y-0.5"
-              >
-                <Plus size={18} />
-                {t('search.addFirst')}
-              </button>
-            )}
-          </div>
-        ) : (
-          <div>
-            {groupedExpenses.map((group) => {
-              const isCollapsed = collapsedMonths[group.key];
-              return (
-                <div key={group.key}>
+            ) : filteredExpenses.length === 0 ? (
+              <div className="text-center py-16 px-4 bg-base-100/40">
+                <div className="w-16 h-16 rounded-full bg-base-100 shadow-md border border-neutral-light flex items-center justify-center mx-auto mb-4">
+                  <Search size={28} className="text-base-content/45" />
+                </div>
+                <h3 className="text-lg sm:text-xl font-black text-base-content tracking-tight mb-2">
+                  {hasActiveFilters ? t('search.noMatch') : t('search.noRecords')}
+                </h3>
+                <p className="text-xs sm:text-sm font-medium text-base-content/65 max-w-sm mx-auto mb-6 leading-relaxed">
+                  {searchQuery
+                    ? t('search.noMatchDesc', { query: searchQuery })
+                    : t('search.noRecordsDesc')}
+                </p>
+                {hasActiveFilters ? (
                   <button
                     type="button"
-                    onClick={() => toggleMonth(group.key)}
-                    className="w-full flex items-center justify-between gap-3 px-6 py-4 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent hover:from-primary/20 hover:via-primary/10 transition-all cursor-pointer border-b border-primary/20 sticky top-0 z-[2] backdrop-blur-md shadow-sm"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-primary-content text-xs sm:text-sm font-bold hover:bg-primary/90 transition-all shadow-md cursor-pointer"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-primary/20 flex items-center justify-center shadow-inner">
-                        <CalendarDays size={18} className="text-primary" />
-                      </div>
-                      <span className="text-base font-black text-primary tracking-tight">
-                        {group.label}
-                      </span>
-                      <span className="text-[10px] font-bold text-primary/70 bg-primary/10 px-2.5 py-1 rounded-full border border-primary/20">
-                        {group.items.length} {group.items.length === 1 ? t('record') : t('records')}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-base font-black text-primary">
-                        {group.total.toLocaleString()} <span className="text-xs font-bold opacity-60">{t('common:currency')}</span>
-                      </span>
-                      <ChevronDown
-                        size={18}
-                        className={`text-primary/60 transition-transform duration-200 ${isCollapsed ? '-rotate-90 rtl:rotate-90' : 'rotate-0'}`}
-                      />
-                    </div>
+                    <RotateCcw size={15} />
+                    <span>{t('actions.resetFilters', 'Reset Filters')}</span>
                   </button>
-
-                  <AnimatePresence initial={false}>
-                    {!isCollapsed && (
-                      <motion.div
-                        key={`items-${group.key}`}
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.25, ease: 'easeInOut' }}
-                        className="overflow-hidden"
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAddModal(true)}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/25 cursor-pointer"
+                  >
+                    <Plus size={18} />
+                    <span>{t('search.addFirst')}</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div>
+                {groupedExpenses.map((group) => {
+                  const isCollapsed = collapsedMonths[group.key];
+                  return (
+                    <div key={group.key}>
+                      <button
+                        type="button"
+                        onClick={() => toggleMonth(group.key)}
+                        className="w-full flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 bg-primary/10 hover:bg-primary/15 transition-all cursor-pointer border-b border-primary/20 sticky top-0 z-[2] backdrop-blur-md"
                       >
-                        <div className="divide-y divide-base-content/5">
-                          {group.items.map((exp) => {
-                            const config = CATEGORY_CONFIG[exp.category] || CATEGORY_CONFIG.Other;
-                            const CatIcon = config.icon;
-                            return (
-                              <motion.div
-                                key={exp._id}
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                className="flex items-center gap-4 px-6 py-4 hover:bg-base-100/50 transition-colors group"
-                              >
-                                <div className={`w-10 h-10 rounded-xl ${config.bg} ${config.border} border flex items-center justify-center shrink-0`}>
-                                  <CatIcon size={18} className={config.color} />
-                                </div>
-
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2 mb-0.5">
-                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isRtl ? '' : 'uppercase'} ${config.badge}`}>
-                                      {t(`categories.${exp.category}`, exp.category)}
-                                    </span>
-                                    {exp.clinic_id?.name && (
-                                      <span className="text-[10px] font-medium text-base-content/40 flex items-center gap-1">
-                                        <Building2 size={10} />
-                                        {exp.clinic_id.name}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p className="text-sm font-semibold text-base-content truncate">
-                                    {exp.description || '—'}
-                                  </p>
-                                  <p className="text-[11px] text-base-content/40 font-medium mt-0.5 flex items-center gap-1">
-                                    <CalendarDays size={10} />
-                                    {new Date(exp.date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}
-                                  </p>
-                                </div>
-
-                                <div className="text-end shrink-0">
-                                  <p className="text-base font-black text-error">
-                                    {exp.amount.toLocaleString()} <span className="text-[10px] font-bold opacity-50">{t('common:currency')}</span>
-                                  </p>
-                                </div>
-
-                                <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
-                                  <button
-                                    onClick={() => setEditModal(exp)}
-                                    className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-                                    title={t('actions.edit')}
-                                  >
-                                    <Pencil size={14} />
-                                  </button>
-                                  <button
-                                    onClick={() => setDeleteConfirm(exp._id)}
-                                    className="w-8 h-8 rounded-lg bg-error/10 text-error flex items-center justify-center hover:bg-error/20 transition-colors"
-                                    title={t('actions.delete')}
-                                  >
-                                    <Trash2 size={14} />
-                                  </button>
-                                </div>
-                              </motion.div>
-                            );
-                          })}
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
+                            <CalendarDays size={16} className="text-primary" />
+                          </div>
+                          <span className="text-sm sm:text-base font-black text-primary tracking-tight truncate">
+                            {group.label}
+                          </span>
+                          <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20 tabular-nums shrink-0">
+                            {group.items.length} {group.items.length === 1 ? t('record') : t('records')}
+                          </span>
                         </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="text-sm sm:text-base font-black text-primary tabular-nums">
+                            {group.total.toLocaleString(numberLocale)}{' '}
+                            <span className="text-[11px] font-bold opacity-75">{t('common:currency')}</span>
+                          </span>
+                          <ChevronDown
+                            size={18}
+                            className={`text-primary/70 transition-transform duration-200 ${
+                              isCollapsed ? '-rotate-90 rtl:rotate-90' : 'rotate-0'
+                            }`}
+                          />
+                        </div>
+                      </button>
 
-        {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 p-4 border-t border-base-content/5">
-            <button
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-              className="px-4 py-2 rounded-xl text-xs font-bold border border-base-content/10 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-base-100 transition-colors"
-            >
-              {t('pagination.prev')}
-            </button>
-            <div className="flex gap-1">
-              {[...Array(pagination.totalPages)].map((_, i) => (
+                      <AnimatePresence initial={false}>
+                        {!isCollapsed && (
+                          <motion.div
+                            key={`items-${group.key}`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.25, ease: 'easeInOut' }}
+                            className="overflow-hidden"
+                          >
+                            <div className="divide-y divide-neutral-light">
+                              {group.items.map((exp) => {
+                                const config = EXPENSE_CATEGORY_CONFIG[exp.category] || EXPENSE_CATEGORY_CONFIG.Other;
+                                const CatIcon = config.icon;
+                                return (
+                                  <motion.div
+                                    key={exp._id}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-4 sm:px-6 py-4 hover:bg-base-100/60 transition-colors group"
+                                  >
+                                    <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                                      <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${config.bg} ${config.border} border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0`}>
+                                        <CatIcon size={17} className={config.color} />
+                                      </div>
+
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isRtl ? '' : 'uppercase'} ${config.badge}`}>
+                                            {t(`categories.${exp.category}`, exp.category)}
+                                          </span>
+                                          {exp.clinic_id?.name && (
+                                            <span className="text-[11px] font-medium text-base-content/65 flex items-center gap-1 truncate max-w-[200px]">
+                                              <Building2 size={10} className="shrink-0" />
+                                              <span className="truncate">{exp.clinic_id.name}</span>
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="text-sm font-semibold text-base-content break-words sm:truncate">
+                                          {exp.description || '—'}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between sm:justify-end gap-4 ps-12 sm:ps-0 shrink-0">
+                                      <div className="text-start sm:text-end">
+                                        <p className="text-sm sm:text-base font-black text-error tabular-nums">
+                                          {(Number(exp.amount) || 0).toLocaleString(numberLocale)}{' '}
+                                          <span className="text-[10px] font-bold opacity-75">{t('common:currency')}</span>
+                                        </p>
+                                        <p className="text-[11px] text-base-content/60 font-medium flex items-center sm:justify-end gap-1 tabular-nums">
+                                          <CalendarDays size={10} className="shrink-0" />
+                                          <span>
+                                            {new Date(exp.date).toLocaleDateString(dateLocale, {
+                                              day: 'numeric',
+                                              month: 'short',
+                                              year: 'numeric',
+                                            })}
+                                          </span>
+                                        </p>
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditModal(exp)}
+                                          className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors cursor-pointer"
+                                          title={t('actions.edit')}
+                                          aria-label={t('actions.edit')}
+                                        >
+                                          <Pencil size={14} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setDeleteConfirm(exp._id)}
+                                          className="w-8 h-8 rounded-lg bg-error/10 text-error flex items-center justify-center hover:bg-error/20 transition-colors cursor-pointer"
+                                          title={t('actions.delete')}
+                                          aria-label={t('actions.delete')}
+                                        >
+                                          <Trash2 size={14} />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </motion.div>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {pagination.totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-center gap-2 p-4 border-t border-neutral-light">
                 <button
-                  key={i}
-                  onClick={() => setPage(i + 1)}
-                  className={`w-8 h-8 rounded-xl text-[10px] font-bold transition-all ${page === i + 1 ? 'bg-error text-white shadow-md' : 'text-base-content/50 hover:bg-base-100'}`}
+                  type="button"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold border border-neutral-light disabled:opacity-30 disabled:cursor-not-allowed hover:bg-base-100 transition-colors cursor-pointer"
                 >
-                  {i + 1}
+                  {t('pagination.prev')}
                 </button>
-              ))}
-            </div>
-            <button
-              disabled={page === pagination.totalPages}
-              onClick={() => setPage(page + 1)}
-              className="px-4 py-2 rounded-xl text-xs font-bold border border-base-content/10 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-base-100 transition-colors"
-            >
-              {t('pagination.next')}
-            </button>
+                <div className="flex flex-wrap gap-1">
+                  {[...Array(pagination.totalPages)].map((_, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      onClick={() => setPage(i + 1)}
+                      className={`w-8 h-8 rounded-xl text-[11px] font-bold tabular-nums transition-all cursor-pointer ${
+                        page === i + 1 ? 'bg-error text-white shadow-md' : 'text-base-content/65 hover:bg-base-100'
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={page === pagination.totalPages}
+                  onClick={() => setPage(page + 1)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold border border-neutral-light disabled:opacity-30 disabled:cursor-not-allowed hover:bg-base-100 transition-colors cursor-pointer"
+                >
+                  {t('pagination.next')}
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+
+        return canFinancial ? (
+          recordsBody
+        ) : (
+          <TeaserBlurOverlay
+            title={t('subscription:gates.expensesTeaserTitle')}
+            description={t('subscription:gates.expensesTeaserDesc')}
+            featureKey="allowFinancialAnalytics"
+            requiredPlan="pro"
+          >
+            {recordsBody}
+          </TeaserBlurOverlay>
+        );
+      })()}
 
       <AnimatePresence>
         {addModal && (
@@ -443,213 +600,44 @@ export default function ExpenseRecordsPage() {
         {deleteConfirm && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               onClick={() => setDeleteConfirm(null)}
-              className="absolute inset-0 bg-base-neutral/80 backdrop-blur-sm cursor-pointer"
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer"
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
-              className="relative bg-base-100 rounded-2xl shadow-xl max-w-sm w-full z-10 border border-neutral-light/50 p-6 text-center"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="relative bg-base-100 rounded-2xl shadow-xl max-w-sm w-full z-10 border border-neutral-light p-6 text-center"
             >
               <div className="w-12 h-12 rounded-full bg-error/10 flex items-center justify-center mx-auto mb-4">
                 <Trash2 size={24} className="text-error" />
               </div>
-              <h3 className="font-bold text-lg mb-2">{t('actions.removeExpense')}</h3>
+              <h3 className="font-bold text-lg text-base-content mb-2">{t('actions.removeExpense')}</h3>
               <p className="text-sm text-base-content/70 mb-6">{t('messages.removeWarning')}</p>
               <div className="flex gap-3">
-                <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 rounded-xl font-semibold hover:bg-base-200 transition-colors text-base-content/70">{t('common:actions.cancel')}</button>
-                <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 rounded-xl bg-error text-white font-semibold hover:bg-error/90 transition-colors">{t('actions.removeConfirmBtn')}</button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirm(null)}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-semibold hover:bg-base-200 transition-colors text-base-content/70 border border-neutral-light cursor-pointer"
+                >
+                  {t('common:actions.cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => handleDelete(deleteConfirm)}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-error text-white font-semibold hover:bg-error/90 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  {t('actions.removeConfirmBtn')}
+                </button>
               </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
-    </div>
-  );
-}
-
-function ExpenseFormModal({ clinics, expense, onClose }) {
-  const { t } = useTranslation(['expenses', 'common']);
-  const isEdit = !!expense;
-  const { mutate: createFn, isPending: isCreating } = useCreateExpense();
-  const { mutate: updateFn, isPending: isUpdating } = useUpdateExpense();
-  const isPending = isCreating || isUpdating;
-
-  const [category, setCategory] = useState(expense?.category || '');
-  const [amount, setAmount] = useState(expense?.amount || '');
-  const [description, setDescription] = useState(expense?.description || '');
-  const [clinicId, setClinicId] = useState(expense?.clinic_id?._id || expense?.clinic_id || '');
-  const [date, setDate] = useState(
-    expense?.date
-      ? new Date(expense.date).toISOString().split('T')[0]
-      : new Date().toISOString().split('T')[0]
-  );
-  const [error, setError] = useState('');
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setError('');
-
-    if (!clinicId) return setError(t('validation.selectClinic'));
-    if (!category) return setError(t('validation.selectCategory'));
-    if (!amount || Number(amount) <= 0) return setError(t('validation.validAmount'));
-
-    const payload = {
-      clinic_id: clinicId,
-      category,
-      amount: Number(amount),
-      description: description.trim(),
-      date,
-    };
-
-    if (isEdit) {
-      updateFn(
-        { id: expense._id, data: payload },
-        { onSuccess: () => onClose() }
-      );
-    } else {
-      createFn(payload, { onSuccess: () => onClose() });
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-base-neutral/80 backdrop-blur-sm cursor-pointer"
-      />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="relative bg-base-100 rounded-2xl shadow-xl max-w-md w-full z-10 border border-neutral-light/50 overflow-hidden"
-      >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-base-content/5">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-error/10 flex items-center justify-center">
-              <Receipt size={18} className="text-error" />
-            </div>
-            <h2 className="text-lg font-bold text-base-content">{isEdit ? t('editExpense') : t('addExpense')}</h2>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-base-200 transition-colors text-base-content/50">
-            <X size={18} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content flex items-center gap-2">
-              <Building2 size={14} className="text-primary" /> {t('form.clinic')}
-            </label>
-            <select
-              value={clinicId}
-              onChange={(e) => setClinicId(e.target.value)}
-              className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-            >
-              <option value="">{t('form.selectClinic')}</option>
-              {clinics.map((c) => (
-                <option key={c._id} value={c._id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content">{t('form.category')}</label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {CATEGORIES.map((cat) => {
-                const config = CATEGORY_CONFIG[cat];
-                const CatIcon = config.icon;
-                const isSelected = category === cat;
-                return (
-                  <button
-                    type="button"
-                    key={cat}
-                    onClick={() => setCategory(cat)}
-                    className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all text-xs font-bold ${isSelected
-                      ? `${config.bg} ${config.border} ${config.color} ring-2 ring-offset-1 ring-offset-base-100 ${config.border.replace('border-', 'ring-')}`
-                      : 'border-base-content/10 text-base-content/50 hover:border-base-content/20'
-                      }`}
-                  >
-                    <CatIcon size={20} />
-                    {t(`categories.${cat}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-bold text-base-content flex items-center gap-2">
-                <DollarSign size={14} className="text-error" /> {t('form.amount')}
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  autoFocus
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  min="0"
-                  step="0.01"
-                  className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 ps-14 pe-4 text-lg font-black text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-                <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-base-content/40">{t('common:currency')}</span>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-bold text-base-content flex items-center gap-2">
-                <CalendarDays size={14} className="text-amber-500" /> {t('form.date')}
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm font-medium text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all h-[52px]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content">
-              {t('form.description')} <span className="text-base-content/30 font-medium">{t('form.optional')}</span>
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              placeholder={t('form.descriptionPlaceholder')}
-              className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 text-error text-xs font-bold bg-error/5 p-3 rounded-xl">
-              <AlertCircle size={14} />
-              {error}
-            </div>
-          )}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-3 rounded-xl font-bold text-sm hover:bg-base-200 transition-colors text-base-content/60 border border-base-content/10"
-            >
-              {t('common:actions.cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="flex-1 px-4 py-3 rounded-xl bg-error text-white font-bold text-sm hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-error/20 flex items-center justify-center gap-2"
-            >
-              {isPending ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
-              {isEdit ? t('form.update') : t('form.submit')}
-            </button>
-          </div>
-        </form>
-      </motion.div>
     </div>
   );
 }

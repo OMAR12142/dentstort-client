@@ -451,3 +451,39 @@ export function getRadiographInitials(caseData = {}) {
   return getCasePosterCategoryDisplay(caseData).verticalLetters;
 }
 
+const SPECIALTY_KEY_MAP = {
+  surgery: 'surgery',
+  implant: 'implant',
+  implants: 'implants',
+  endo: 'endo',
+  endodontics: 'endodontics',
+  perio: 'perio',
+  periodontics: 'periodontics',
+  fixed: 'fixed',
+  removable: 'removable',
+  prosthodontics: 'prosthodontics',
+  orthodontics: 'orthodontics',
+  ortho: 'orthodontics',
+  pediatric: 'pediatric',
+  pedo: 'pediatric',
+  pedodontics: 'pediatric',
+  restorative: 'restorative',
+  cosmetic: 'cosmetic',
+  aesthetic: 'cosmetic',
+  general: 'general',
+  'x-ray': 'xray',
+  xray: 'xray',
+};
+
+/**
+ * Translate known standard dental specialty labels via `portfolio:specialties.*`
+ * while preserving custom user-entered English/Arabic specialty names untouched.
+ */
+export function translatePortfolioSpecialty(label, t) {
+  const trimmed = String(label || '').trim();
+  if (!trimmed || typeof t !== 'function') return trimmed;
+  const key = SPECIALTY_KEY_MAP[trimmed.toLowerCase()];
+  if (!key) return trimmed;
+  return t(`specialties.${key}`, trimmed);
+}
+

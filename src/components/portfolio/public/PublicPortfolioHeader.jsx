@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Award, Briefcase, MapPin, Download, Phone, Mail } from 'lucide-react';
+import { User, Award, Briefcase, MapPin, Download, Phone, Mail, BookOpen, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import SafeImage from '../SafeImage';
 import BrandedPortfolioCover from './BrandedPortfolioCover';
@@ -28,7 +28,11 @@ export default function PublicPortfolioHeader({
   onPhotoClick,
   showcaseStyle = 'classic',
   contactInfo = null,
+  hideBranding = false,
   theme: passedTheme = null,
+  allowFlipbook = false,
+  onOpenFlipbook = null,
+  isOpeningFlipbook = false,
 }) {
   const { t, i18n } = useTranslation('portfolio');
   const isArabic = i18n.language?.startsWith('ar');
@@ -72,9 +76,31 @@ export default function PublicPortfolioHeader({
   const finalHref = isIOS ? cvPdfUrl : `${cvPdfUrl}?download=1`;
 
   const hasVisibleCv = Boolean(cvUrl) && visibility?.cv !== false;
+  const hasFlipbookAction = Boolean(allowFlipbook && onOpenFlipbook && totalCases > 0);
   const hasExpPill = yearsOfExperience > 0 && visibility?.yearsOfExperience !== false;
   const hasCasesPill = totalCases > 0 && visibility?.casesCount !== false;
   const hasClinicName = Boolean(clinicName) && visibility?.clinicInfo !== false;
+
+  const renderFlipbookButton = (buttonClassName, iconClassName = '') => {
+    if (!hasFlipbookAction) return null;
+    return (
+      <button
+        type="button"
+        onClick={onOpenFlipbook}
+        disabled={isOpeningFlipbook}
+        className={buttonClassName}
+        title={t('public.viewAsFlipbook', 'View as Flipbook')}
+        aria-label={t('public.viewAsFlipbook', 'View as Flipbook')}
+      >
+        {isOpeningFlipbook ? (
+          <Loader2 size={15} className="animate-spin shrink-0" />
+        ) : (
+          <BookOpen size={15} className={`${iconClassName} shrink-0`} />
+        )}
+        <span>{t('public.viewAsFlipbook', 'View as Flipbook')}</span>
+      </button>
+    );
+  };
 
   const renderCvAnchor = (buttonClassName, badgeClassName, iconClassName = '') => {
     if (!hasVisibleCv) return null;
@@ -111,6 +137,7 @@ export default function PublicPortfolioHeader({
             alt=""
             className="w-full h-full object-cover"
             patternId="filmstrip-hero-cover"
+            hideBranding={hideBranding}
           />
         </div>
         <div className={`pointer-events-none absolute inset-0 ${theme.heroGradient}`} />
@@ -126,7 +153,7 @@ export default function PublicPortfolioHeader({
                 />
               ))}
             </div>
-            <span className={`text-[10px] font-mono tracking-widest uppercase ${theme.textMuted} shrink-0`}>
+            <span className={`text-[10px] font-mono ${!isArabic ? 'tracking-widest uppercase' : ''} ${theme.textMuted} shrink-0`}>
               {t('public.surgicalArchiveTag', '35mm Surgical Archive')}
             </span>
           </div>
@@ -149,7 +176,7 @@ export default function PublicPortfolioHeader({
               </div>
 
               <div className="space-y-2 min-w-0">
-                <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${theme.textPrimary} uppercase break-words [overflow-wrap:anywhere] leading-tight`}>
+                <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${theme.textPrimary} ${!isArabic ? 'uppercase' : ''} break-words [overflow-wrap:anywhere] leading-tight`}>
                   {displayName}
                 </h1>
 
@@ -163,13 +190,13 @@ export default function PublicPortfolioHeader({
                 {(hasExpPill || hasCasesPill) && (
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
                     {hasExpPill && (
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold uppercase ${theme.accentBadge}`}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold tabular-nums ${!isArabic ? 'uppercase' : ''} ${theme.accentBadge}`}>
                         <Award size={12} className="shrink-0" />
                         {t('public.yearsExpPlus', { count: yearsOfExperience })}
                       </span>
                     )}
                     {hasCasesPill && (
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold uppercase ${theme.accentBadge}`}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold tabular-nums ${!isArabic ? 'uppercase' : ''} ${theme.accentBadge}`}>
                         <Briefcase size={12} className="shrink-0" />
                         {totalCases === 1
                           ? t('public.documentedCase')
@@ -181,8 +208,11 @@ export default function PublicPortfolioHeader({
               </div>
             </div>
 
-            {hasVisibleCv && (
-              <div className="flex justify-center md:justify-end shrink-0">
+            {(hasVisibleCv || hasFlipbookAction) && (
+              <div className="flex flex-wrap items-center justify-center md:justify-end gap-2.5 shrink-0">
+                {renderFlipbookButton(
+                  `inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold ${theme.primaryBtn} shadow-lg transition-all cursor-pointer disabled:opacity-60`
+                )}
                 {renderCvAnchor(
                   `inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold ${theme.secondaryBtn} shadow-lg transition-all cursor-pointer group`,
                   `px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-mono font-extrabold uppercase ${theme.accentBadge}`
@@ -204,7 +234,7 @@ export default function PublicPortfolioHeader({
         <div className={`px-4 py-2 ${theme.diagnosticBarBg} flex items-center justify-between gap-2`}>
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#EA580C] shrink-0" />
-            <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#FB923C]">
+            <span className={`text-[10px] font-mono font-bold ${!isArabic ? 'uppercase tracking-widest' : ''} text-[#FB923C]`}>
               DX // {t('public.clinicianDossierTag', 'Clinician Dossier')}
             </span>
           </div>
@@ -240,13 +270,13 @@ export default function PublicPortfolioHeader({
           {(hasExpPill || hasCasesPill) && (
             <div className="flex flex-wrap items-center justify-center gap-1.5 w-full">
               {hasExpPill && (
-                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${theme.accentBadge}`}>
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold tabular-nums ${theme.accentBadge}`}>
                   <Award size={12} className="shrink-0" />
                   {t('public.yearsExpPlus', { count: yearsOfExperience })}
                 </span>
               )}
               {hasCasesPill && (
-                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${theme.accentBadge}`}>
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold tabular-nums ${theme.accentBadge}`}>
                   <Briefcase size={12} className="shrink-0" />
                   {totalCases === 1
                     ? t('public.documentedCase')
@@ -256,8 +286,11 @@ export default function PublicPortfolioHeader({
             </div>
           )}
 
-          {hasVisibleCv && (
-            <div className="w-full pt-1">
+          {(hasVisibleCv || hasFlipbookAction) && (
+            <div className="w-full pt-1 space-y-2">
+              {renderFlipbookButton(
+                `w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold ${theme.primaryBtn} shadow-sm transition-all cursor-pointer disabled:opacity-60`
+              )}
               {renderCvAnchor(
                 `w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold ${theme.secondaryBtn} shadow-sm transition-all cursor-pointer group`,
                 `px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${theme.accentBadge}`,
@@ -286,7 +319,7 @@ export default function PublicPortfolioHeader({
     });
 
     const hasQuickActions =
-      hasVisibleCv || contactLinks.hasWa || contactLinks.hasPhone || contactLinks.hasEmail;
+      hasFlipbookAction || hasVisibleCv || contactLinks.hasWa || contactLinks.hasPhone || contactLinks.hasEmail;
 
     return (
       <header className={`${theme.heroBg} relative overflow-hidden`}>
@@ -297,11 +330,12 @@ export default function PublicPortfolioHeader({
             alt=""
             className="w-full h-full object-cover"
             patternId="signature-hero-cover"
+            hideBranding={hideBranding}
           />
         </div>
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-11 relative z-10 flex flex-col items-center text-center space-y-4">
-          <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] ${theme.accentBadge}`}>
+          <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold ${!isArabic ? 'uppercase tracking-[0.2em]' : ''} ${theme.accentBadge}`}>
             {t('editor.styleSignature', 'Editorial Signature')}
           </span>
 
@@ -356,6 +390,9 @@ export default function PublicPortfolioHeader({
 
           {hasQuickActions && (
             <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 pt-2 w-full">
+              {renderFlipbookButton(
+                `inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold ${theme.primaryBtn} shadow-sm transition-all cursor-pointer disabled:opacity-60`
+              )}
               {renderCvAnchor(
                 `inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold ${theme.secondaryBtn} shadow-sm transition-all cursor-pointer group`,
                 `px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${theme.accentBadge}`,
@@ -412,6 +449,7 @@ export default function PublicPortfolioHeader({
           alt={`${displayName} cover`}
           className="w-full h-36 sm:h-44 md:h-48 rounded-2xl"
           patternId="public-portfolio-cover-grid"
+          hideBranding={hideBranding}
           interactive
         />
       </div>
@@ -448,13 +486,13 @@ export default function PublicPortfolioHeader({
               {(hasExpPill || hasCasesPill) && (
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
                   {hasExpPill && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success/10 text-success border border-success/25 dark:bg-success/20">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-success/10 text-success border border-success/25 dark:bg-success/20">
                       <Award size={12} className="shrink-0" />
                       {t('public.yearsExpPlus', { count: yearsOfExperience })}
                     </span>
                   )}
                   {hasCasesPill && (
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${theme.accentBadge}`}>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${theme.accentBadge}`}>
                       <Briefcase size={12} className="shrink-0" />
                       {totalCases === 1
                         ? t('public.documentedCase')
@@ -466,8 +504,11 @@ export default function PublicPortfolioHeader({
             </div>
           </div>
 
-          {hasVisibleCv && (
-            <div className="flex items-center justify-center md:justify-end pb-0.5 shrink-0 w-full md:w-auto">
+          {(hasVisibleCv || hasFlipbookAction) && (
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-2 pb-0.5 shrink-0 w-full md:w-auto">
+              {renderFlipbookButton(
+                `inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold ${theme.primaryBtn} shadow-sm transition-all cursor-pointer disabled:opacity-60`
+              )}
               {renderCvAnchor(
                 `inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold ${theme.secondaryBtn} shadow-sm backdrop-blur-md transition-all cursor-pointer group`,
                 `px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider ${theme.accentBadge}`,

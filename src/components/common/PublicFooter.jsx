@@ -3,14 +3,30 @@ import { useTranslation } from 'react-i18next';
 import AppLogo from '../AppLogo';
 import { Shield, Globe } from 'lucide-react';
 
-export default function PublicFooter({ portfolioTheme = null }) {
-  const { t } = useTranslation('common');
+export default function PublicFooter({ portfolioTheme = null, hideBranding = false }) {
+  const { t } = useTranslation(['common', 'portfolio']);
   const footerBg = portfolioTheme ? portfolioTheme.footerBg : 'bg-base-200 border-t border-neutral-light';
   const headingCls = portfolioTheme ? portfolioTheme.footerHeading : 'text-base-content';
   const linkCls = portfolioTheme ? portfolioTheme.footerLink : 'text-base-content/70 hover:text-primary';
   const accentCls = portfolioTheme ? portfolioTheme.accentText : 'text-primary';
   const mutedCls = portfolioTheme ? portfolioTheme.textMuted : 'text-base-content/70';
   const borderCls = portfolioTheme ? portfolioTheme.hairlineBorder : 'border-neutral-light';
+
+  if (hideBranding) {
+    return (
+      <footer className={`${footerBg} py-8 transition-colors duration-300`}>
+        <div className="max-w-7xl mx-auto px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className={`inline-flex items-center gap-2 text-xs font-semibold ${mutedCls}`}>
+            <Shield size={14} className={accentCls} />
+            <span>{t('portfolio:public.verifiedClinicalPortfolio', 'Verified Clinical Portfolio')}</span>
+          </div>
+          <p className={`text-xs font-medium ${mutedCls} tabular-nums`}>
+            © {new Date().getFullYear()}
+          </p>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className={`${footerBg} pt-20 pb-10 transition-colors duration-300`}>

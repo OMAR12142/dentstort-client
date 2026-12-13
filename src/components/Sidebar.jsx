@@ -1,11 +1,14 @@
 import React, { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
-  LayoutDashboard, CalendarDays, Building2, Users, BarChart3, TrendingUp, ListTodo, Briefcase, ChevronLeft, ChevronRight, X, PlayCircle, Headset, Receipt
+  LayoutDashboard, CalendarDays, Building2, Users, BarChart3, TrendingUp, ListTodo, Briefcase, ChevronLeft, ChevronRight, X, PlayCircle, Headset, Receipt, CreditCard
 } from 'lucide-react';
 import { useLayoutStore } from '../store/layoutStore';
+import { usePlan } from '../hooks/usePlan';
+import PlanBadge from './subscription/PlanBadge';
+import { PlanLockPill } from './subscription/PlanTeaserGate';
 import AppLogo from './AppLogo';
 
 const navItemsDef = [
@@ -14,11 +17,12 @@ const navItemsDef = [
   { to: '/clinics', icon: Building2, labelKey: 'nav.clinics' },
   { to: '/patients', icon: Users, labelKey: 'nav.patients' },
   { to: '/tasks', icon: ListTodo, labelKey: 'nav.tasks' },
-  { to: '/analytics', icon: BarChart3, labelKey: 'nav.earnings' },
-  { to: '/expenses', icon: Receipt, labelKey: 'nav.expenses' },
-  { to: '/career-analytics', icon: TrendingUp, labelKey: 'nav.career' },
+  { to: '/analytics', icon: BarChart3, labelKey: 'nav.earnings', gateFeature: 'allowFinancialAnalytics' },
+  { to: '/expenses', icon: Receipt, labelKey: 'nav.expenses', gateFeature: 'allowFinancialAnalytics' },
+  { to: '/career-analytics', icon: TrendingUp, labelKey: 'nav.career', gateFeature: 'allowCareerAnalytics' },
   { to: '/portfolio/manage', icon: Briefcase, labelKey: 'nav.portfolio' },
   { type: 'divider' },
+  { to: '/billing', icon: CreditCard, labelKey: 'nav.billing' },
   { to: '/how-to-use', icon: PlayCircle, labelKey: 'nav.howToUse' },
   { to: '/support', icon: Headset, labelKey: 'nav.support' },
 ];
@@ -35,6 +39,7 @@ const getTourId = (path) => {
 
 export default function Sidebar({ mobileOpen, setMobileOpen }) {
   const { isSidebarExpanded, toggleSidebar } = useLayoutStore();
+  const { can } = usePlan();
   const location = useLocation();
   const { t } = useTranslation('common');
 
@@ -90,14 +95,14 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
               className={navItemClass(false, expanded)}
             >
               <item.icon size={expanded ? 20 : 22} className="text-base-content/60 hover:text-primary transition-colors" />
-              <motion.span
+              <Motion.span
                 variants={labelVariants}
                 initial={expanded ? 'expanded' : 'collapsed'}
                 animate={expanded ? 'expanded' : 'collapsed'}
                 className="font-semibold text-[15px] whitespace-nowrap"
               >
                 {item.label}
-              </motion.span>
+              </Motion.span>
             </a>
           );
         }
@@ -113,7 +118,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
             className={navItemClass(isActive, expanded)}
           >
             {isActive && (
-              <motion.div
+              <Motion.div
                 layoutId="activeTab"
                 className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r-md"
                 initial={false}
@@ -121,14 +126,17 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
               />
             )}
             <item.icon size={expanded ? 20 : 22} className={isActive ? 'text-primary' : 'text-base-content/60'} />
-            <motion.span
+            <Motion.span
               variants={labelVariants}
               initial={expanded ? 'expanded' : 'collapsed'}
               animate={expanded ? 'expanded' : 'collapsed'}
-              className="font-semibold text-[15px] whitespace-nowrap"
+              className="font-semibold text-[15px] whitespace-nowrap flex-1"
             >
               {item.label}
-            </motion.span>
+            </Motion.span>
+            {expanded && item.gateFeature && !can(item.gateFeature) && (
+              <PlanLockPill requiredPlan="pro" />
+            )}
           </NavLink>
         );
       })}
@@ -141,14 +149,14 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
       <AnimatePresence>
         {mobileOpen && (
           <>
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
               className="lg:hidden fixed inset-0 bg-base-neutral/60 backdrop-blur-sm z-[60]"
             />
-            <motion.aside
+            <Motion.aside
               variants={mobileSidebarVariants}
               initial="closed"
               animate="open"
@@ -166,9 +174,12 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
               </div>
 
               <div className="flex-1 overflow-y-auto no-scrollbar pt-2">
+                <div className="px-4 pt-2 pb-1">
+                  <PlanBadge />
+                </div>
                 {renderNavLinks(true)}
               </div>
-            </motion.aside>
+            </Motion.aside>
           </>
         )}
       </AnimatePresence>
@@ -178,7 +189,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
         Note: The wrapper layout puts this below the header. 
         So top-0 is removed, and it uses height tracking flex-grow.
       */}
-      <motion.aside
+      <Motion.aside
         variants={sidebarVariants}
         initial={isSidebarExpanded ? 'expanded' : 'collapsed'}
         animate={isSidebarExpanded ? 'expanded' : 'collapsed'}
@@ -194,9 +205,12 @@ export default function Sidebar({ mobileOpen, setMobileOpen }) {
         </button>
 
         <div className="flex flex-col flex-1 overflow-x-hidden overflow-y-auto no-scrollbar pt-6">
+          <div className={`px-3 pb-2 flex ${isSidebarExpanded ? 'justify-start' : 'justify-center'}`}>
+            <PlanBadge compact={!isSidebarExpanded} />
+          </div>
           {renderNavLinks(isSidebarExpanded)}
         </div>
-      </motion.aside>
+      </Motion.aside>
     </>
   );
 }

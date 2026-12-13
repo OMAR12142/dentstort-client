@@ -30,6 +30,11 @@ export function useSuspensionGuard() {
         const { data } = await api.get('/api/auth/me');
         if (data.status === 'suspended') {
           setIsSuspended(true);
+        } else if (data?.subscription || data?.planSummary) {
+          useAuthStore.getState().updateSubscriptionState({
+            subscription: data.subscription,
+            planSummary: data.planSummary,
+          });
         }
       } catch {
         // If it's a 403 ACCOUNT_SUSPENDED, the axios interceptor will

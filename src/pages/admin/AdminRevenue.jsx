@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -22,23 +22,32 @@ import {
 import { useRevenueStats } from '../../hooks/useAdmin';
 import Card from '../../components/Card';
 
+const KPI_COLOR_STYLES = {
+  primary: { bg: 'bg-primary/10', text: 'text-primary' },
+  success: { bg: 'bg-success/10', text: 'text-success' },
+  info: { bg: 'bg-sky-500/10', text: 'text-sky-600 dark:text-sky-400' },
+  warning: { bg: 'bg-warning/10', text: 'text-warning' },
+};
+
 /* ── Helpers ─────────────────────────────────── */
-const KPI = ({ icon: Icon, label, value, sub, color = 'primary', isRtl = false }) => (
-  <Card className="p-5">
-    <div className="flex items-center gap-3 mb-2">
-      <div
-        className={`w-10 h-10 rounded-lg bg-${color}/10 flex items-center justify-center`}
-      >
-        <Icon size={20} className={`text-${color}`} />
+const KPI = ({ icon, label, value, sub, color = 'primary', isRtl = false }) => {
+  const IconComp = icon;
+  const tone = KPI_COLOR_STYLES[color] || KPI_COLOR_STYLES.primary;
+  return (
+    <Card className="p-5">
+      <div className="flex items-center gap-3 mb-2">
+        <div className={`w-10 h-10 rounded-lg ${tone.bg} flex items-center justify-center shrink-0`}>
+          <IconComp size={20} className={tone.text} />
+        </div>
+        <span className={`text-xs font-semibold text-base-content/60 ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+          {label}
+        </span>
       </div>
-      <span className={`text-xs font-semibold text-base-content/60 ${isRtl ? '' : 'uppercase tracking-wider'}`}>
-        {label}
-      </span>
-    </div>
-    <p className="text-2xl font-bold text-base-content">{value}</p>
-    {sub && <p className="text-xs text-base-content/50 mt-1">{sub}</p>}
-  </Card>
-);
+      <p className="text-2xl font-bold text-base-content tabular-nums">{value}</p>
+      {sub && <p className="text-xs text-base-content/50 mt-1">{sub}</p>}
+    </Card>
+  );
+};
 
 /* ── Custom Tooltip ──────────────────────────── */
 const ChartTooltip = ({ active, payload, label, fmt, currency }) => {
@@ -125,7 +134,7 @@ export default function AdminRevenue() {
       </div>
 
       {/* ── KPI Cards ── */}
-      <motion.div
+      <Motion.div
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -162,10 +171,10 @@ export default function AdminRevenue() {
           color="warning"
           isRtl={isRtl}
         />
-      </motion.div>
+      </Motion.div>
 
       {/* ── Monthly Revenue Chart ── */}
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
@@ -222,10 +231,10 @@ export default function AdminRevenue() {
             </ResponsiveContainer>
           </div>
         </Card>
-      </motion.div>
+      </Motion.div>
 
       {/* ── Top Earning Dentists Leaderboard ── */}
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
@@ -267,7 +276,7 @@ export default function AdminRevenue() {
                   </tr>
                 ) : (
                   topDentists.map((d, idx) => (
-                    <motion.tr
+                    <Motion.tr
                       key={d.dentistId}
                       initial={{ opacity: 0, x: -8 }}
                       animate={{ opacity: 1, x: 0 }}
@@ -307,25 +316,25 @@ export default function AdminRevenue() {
                           </div>
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-end text-sm font-semibold text-base-content">
+                      <td className="px-4 py-3 text-end text-sm font-semibold text-base-content tabular-nums">
                         {fmt(d.totalRevenue)} {currency}
                       </td>
-                      <td className="px-4 py-3 text-end text-sm text-success hidden sm:table-cell">
+                      <td className="px-4 py-3 text-end text-sm text-success hidden sm:table-cell tabular-nums">
                         {fmt(d.totalDentistCut)} {currency}
                       </td>
                       <td className="px-4 py-3 text-center hidden sm:table-cell">
-                        <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400">
+                        <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400 tabular-nums">
                           {d.sessionCount}
                         </span>
                       </td>
-                    </motion.tr>
+                    </Motion.tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
         </Card>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 }

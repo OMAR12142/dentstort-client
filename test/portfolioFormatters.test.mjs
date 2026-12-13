@@ -9,7 +9,13 @@ import {
   resolveSignatureArtboard,
   resolveFilmstripArtboard,
   resolveArtboardStepLabels,
+  translatePortfolioSpecialty,
 } from '../src/utils/portfolioFormatters.js';
+import {
+  generateQrMatrix,
+  qrMatrixToSvgPath,
+  buildQrSvgString,
+} from '../src/utils/qrCode.js';
 
 describe('portfolioFormatters Task 29 dynamic category poster display', () => {
   it('renders short single-word Latin categories intact without expansion on clinical-signature', () => {
@@ -248,5 +254,54 @@ describe('portfolioFormatters Task 29 dynamic category poster display', () => {
       stepLabels: ['Baseline', ''],
     });
     assert.deepEqual(sig.frameCaptions, ['Baseline', '']);
+  });
+});
+
+describe('Task 47 specialty translation & QR matrix generator', () => {
+  it('translates standard specialties case-insensitively while leaving custom entries intact', () => {
+    const arMap = {
+      'specialties.endo': 'علاج الجذور',
+      'specialties.implant': 'زراعة الأسنان',
+      'specialties.pediatric': 'طب أسنان الأطفال',
+    };
+    const fakeT = (key, fallback) => arMap[key] || fallback;
+
+    assert.equal(translatePortfolioSpecialty('endo', fakeT), 'علاج الجذور');
+    assert.equal(translatePortfolioSpecialty('IMPLANT', fakeT), 'زراعة الأسنان');
+    assert.equal(translatePortfolioSpecialty('Pedo', fakeT), 'طب أسنان الأطفال');
+    assert.equal(translatePortfolioSpecialty('Smile Makeover', fakeT), 'Smile Makeover');
+    assert.equal(translatePortfolioSpecialty('تجميل الأسنان', fakeT), 'تجميل الأسنان');
+  });
+
+  it('generates valid QR matrices with all 3 finder patterns, timing tracks, and crisp SVG output', () => {
+    const urls = [
+      'https://dentstory.site/portfolio/dr-ali',
+      'https://dentstory.site/portfolio/dr-mohamed-ahmed-ibrahim-ebaid',
+      'https://dentstory.site/portfolio/very-long-clinic-slug-for-version-5-or-6-matrix-coverage-check',
+    ];
+
+    for (const url of urls) {
+      const qr = generateQrMatrix(url);
+      assert.equal(qr.modules.length, qr.size);
+      assert.equal(qr.modules[0].length, qr.size);
+      assert.ok((qr.size - 17) % 4 === 0);
+
+      // Verify top-left, top-right, bottom-left 7x7 finder cores & dark module
+      assert.equal(qr.modules[0][0], 1);
+      assert.equal(qr.modules[3][3], 1);
+      assert.equal(qr.modules[0][qr.size - 1], 1);
+      assert.equal(qr.modules[qr.size - 1][0], 1);
+      assert.equal(qr.modules[qr.size - 8][8], 1);
+
+      // Verify timing pattern alternation along row 6
+      for (let c = 8; c < qr.size - 8; c++) {
+        assert.equal(qr.modules[6][c], c % 2 === 0 ? 1 : 0);
+      }
+
+      const path = qrMatrixToSvgPath(qr.modules);
+      assert.ok(path.startsWith('M0,0'));
+      const svg = buildQrSvgString(url);
+      assert.ok(svg.includes('<svg') && svg.includes('crispEdges'));
+    }
   });
 });

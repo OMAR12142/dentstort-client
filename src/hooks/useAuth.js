@@ -3,6 +3,55 @@ import { useNavigate } from 'react-router-dom';
 import { loginApi, registerApi, logoutApi, updateProfileApi, updatePasswordApi, uploadPhotoApi, removePhotoApi, googleLoginApi } from '../api/auth';
 import { clearUserQueryCache } from '../api/queryClient';
 import { useAuthStore } from '../store/authStore';
+import { useUpgradeModalStore } from '../store/upgradeModalStore';
+
+function consumePendingUpgrade() {
+  try {
+    const raw = sessionStorage.getItem('dentstory_pending_upgrade');
+    if (!raw) return null;
+    sessionStorage.removeItem('dentstory_pending_upgrade');
+    const parsed = JSON.parse(raw);
+    if (parsed && (parsed.plan === 'pro' || parsed.plan === 'elite')) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function handlePostAuthNavigation(user, navigate, { checkClaimedPortfolio = false } = {}) {
+  if (user.role === 'admin') {
+    navigate('/admin');
+    return;
+  }
+
+  const pendingUpgrade = consumePendingUpgrade();
+  if (pendingUpgrade) {
+    navigate('/dashboard');
+    setTimeout(() => {
+      useUpgradeModalStore.getState().openUpgradeModal({
+        defaultPlan: pendingUpgrade.plan,
+        defaultCycle: pendingUpgrade.cycle || 'annual',
+      });
+    }, 150);
+    return;
+  }
+
+  if (checkClaimedPortfolio) {
+    try {
+      const claimed = sessionStorage.getItem('dentstory_claimed_portfolio');
+      if (claimed) {
+        navigate('/portfolio/manage');
+        return;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  navigate('/dashboard');
+}
 
 export const useLogin = () => {
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -15,7 +64,7 @@ export const useLogin = () => {
       const { accessToken, ...user } = data;
       setAuth(user, accessToken);
       clearUserQueryCache(queryClient);
-      navigate(user.role === 'admin' ? '/admin' : '/dashboard');
+      handlePostAuthNavigation(user, navigate, { checkClaimedPortfolio: false });
     },
   });
 };
@@ -31,20 +80,7 @@ export const useGoogleLogin = () => {
       const { accessToken, ...user } = data;
       setAuth(user, accessToken);
       clearUserQueryCache(queryClient);
-      if (user.role === 'admin') {
-        navigate('/admin');
-        return;
-      }
-      try {
-        const claimed = sessionStorage.getItem('dentstory_claimed_portfolio');
-        if (claimed) {
-          navigate('/portfolio/manage');
-          return;
-        }
-      } catch {
-        // ignore
-      }
-      navigate('/dashboard');
+      handlePostAuthNavigation(user, navigate, { checkClaimedPortfolio: true });
     },
   });
 };
@@ -60,16 +96,7 @@ export const useRegister = () => {
       const { accessToken, ...user } = data;
       setAuth(user, accessToken);
       clearUserQueryCache(queryClient);
-      try {
-        const claimed = sessionStorage.getItem('dentstory_claimed_portfolio');
-        if (claimed) {
-          navigate('/portfolio/manage');
-          return;
-        }
-      } catch {
-        // ignore
-      }
-      navigate('/dashboard');
+      handlePostAuthNavigation(user, navigate, { checkClaimedPortfolio: true });
     },
   });
 };

@@ -17,6 +17,7 @@ import portfolioEn from './locales/en/portfolio.json';
 import profileEn from './locales/en/profile.json';
 import adminEn from './locales/en/admin.json';
 import landingEn from './locales/en/landing.json';
+import subscriptionEn from './locales/en/subscription.json';
 
 // ── Arabic translations ──
 import commonAr from './locales/ar/common.json';
@@ -33,6 +34,7 @@ import portfolioAr from './locales/ar/portfolio.json';
 import profileAr from './locales/ar/profile.json';
 import adminAr from './locales/ar/admin.json';
 import landingAr from './locales/ar/landing.json';
+import subscriptionAr from './locales/ar/subscription.json';
 
 i18n
   .use(LanguageDetector)
@@ -54,6 +56,7 @@ i18n
         profile: profileEn,
         admin: adminEn,
         landing: landingEn,
+        subscription: subscriptionEn,
       },
       ar: {
         common: commonAr,
@@ -70,6 +73,7 @@ i18n
         profile: profileAr,
         admin: adminAr,
         landing: landingAr,
+        subscription: subscriptionAr,
       },
     },
     fallbackLng: 'en',
@@ -77,7 +81,7 @@ i18n
     ns: [
       'common', 'auth', 'dashboard', 'patients', 'sessions',
       'clinics', 'appointments', 'analytics', 'expenses',
-      'tasks', 'portfolio', 'profile', 'admin', 'landing',
+      'tasks', 'portfolio', 'profile', 'admin', 'landing', 'subscription',
     ],
     detection: {
       order: ['localStorage', 'navigator'],

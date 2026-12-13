@@ -47,6 +47,7 @@ export const useCreateAppointment = () => {
     mutationFn: createAppointmentApi,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['appointments'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
     },
   });
 };
@@ -60,6 +61,7 @@ export const useUpdateAppointment = () => {
     mutationFn: updateAppointmentApi,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['appointments'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
     },
   });
 };
@@ -73,6 +75,7 @@ export const useUpdateAppointmentStatus = () => {
     mutationFn: updateAppointmentStatusApi,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['appointments'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
     },
   });
 };
@@ -86,6 +89,7 @@ export const useDeleteAppointment = () => {
     mutationFn: deleteAppointmentApi,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['appointments'] });
+      qc.invalidateQueries({ queryKey: ['subscription'] });
     },
   });
 };

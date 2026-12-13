@@ -16,11 +16,15 @@ import { calculateAge } from '../utils/dateUtils';
 
 const getStatusColor = (status) => {
   switch (status) {
-    case 'Completed': return 'bg-success/10 text-success border border-success/20';
-    case 'On-Hold': return 'bg-warning/10 text-warning-content border border-warning/20';
-    case 'Dropped': return 'bg-secondary/10 text-secondary border border-secondary/20';
+    case 'Completed':
+      return 'bg-success/12 text-success border border-success/25';
+    case 'On-Hold':
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25';
+    case 'Dropped':
+      return 'bg-base-content/10 text-base-content/70 border border-base-content/20';
     case 'Active':
-    default: return 'bg-info/10 text-info border border-info/20';
+    default:
+      return 'bg-primary/12 text-primary border border-primary/25';
   }
 };
 
@@ -70,13 +74,13 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
         </div>
 
         {/* Basic Info Grid */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="bg-base-200/50 p-3 rounded-xl border border-neutral-light">
             <div className="flex items-center gap-1.5 text-base-content/60 mb-1">
               <Calendar size={14} className="text-primary/60" />
               <span className="text-xs font-semibold">{t('details.age')}</span>
             </div>
-            <p className="font-medium text-base-content">
+            <p className="font-medium text-base-content tabular-nums">
               {patient.dateOfBirth || patient.age != null
                 ? `${patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : patient.age} ${t('years')}`
                 : t('notProvided')}
@@ -88,7 +92,12 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
               <Phone size={14} className="text-primary/60" />
               <span className="text-xs font-semibold">{t('details.phone')}</span>
             </div>
-            <p className="font-medium text-base-content">{patient.phone || t('notProvided')}</p>
+            <p
+              dir={patient.phone ? 'ltr' : undefined}
+              className={`font-medium text-base-content tabular-nums ${patient.phone && isRtl ? 'text-end' : ''}`}
+            >
+              {patient.phone || t('notProvided')}
+            </p>
           </div>
 
           <div className="bg-base-200/50 p-3 rounded-xl border border-neutral-light">
@@ -130,7 +139,9 @@ export default function PatientDetailsModal({ open, onClose, patient }) {
             </div>
             <div className="text-end flex items-center justify-end gap-1 px-2 py-1 bg-primary/10 dark:bg-primary/20 rounded-lg">
               <Percent size={12} className="text-primary" />
-              <span className="text-xs font-bold text-primary">{patient.commission_percentage}%</span>
+              <span className="text-xs font-bold text-primary tabular-nums">
+                {patient.commission_percentage != null ? `${patient.commission_percentage}%` : '—'}
+              </span>
             </div>
           </div>
         </div>

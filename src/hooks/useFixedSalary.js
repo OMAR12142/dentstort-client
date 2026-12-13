@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import i18n from '../i18n';
 import {
   getFixedSalaries,
   createFixedSalary,
@@ -8,10 +9,11 @@ import {
 } from '../api/fixedSalary';
 
 // ── GET ──────────────────────────────────────────
-export function useFixedSalaries() {
+export function useFixedSalaries({ enabled = true } = {}) {
   return useQuery({
     queryKey: ['fixedSalaries'],
     queryFn: getFixedSalaries,
+    enabled,
   });
 }
 
@@ -22,12 +24,12 @@ export function useCreateFixedSalary() {
   return useMutation({
     mutationFn: createFixedSalary,
     onSuccess: () => {
-      toast.success('Fixed salary created successfully');
+      toast.success(i18n.t('clinics:fixedSalaryToast.created'));
       queryClient.invalidateQueries({ queryKey: ['fixedSalaries'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to create fixed salary');
+      toast.error(error.response?.data?.message || i18n.t('clinics:fixedSalaryToast.createError'));
     },
   });
 }
@@ -39,12 +41,12 @@ export function useUpdateFixedSalary() {
   return useMutation({
     mutationFn: updateFixedSalary,
     onSuccess: () => {
-      toast.success('Fixed salary updated successfully');
+      toast.success(i18n.t('clinics:fixedSalaryToast.updated'));
       queryClient.invalidateQueries({ queryKey: ['fixedSalaries'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to update fixed salary');
+      toast.error(error.response?.data?.message || i18n.t('clinics:fixedSalaryToast.updateError'));
     },
   });
 }
@@ -56,12 +58,12 @@ export function useDeleteFixedSalary() {
   return useMutation({
     mutationFn: deleteFixedSalary,
     onSuccess: () => {
-      toast.success('Fixed salary removed');
+      toast.success(i18n.t('clinics:fixedSalaryToast.deleted'));
       queryClient.invalidateQueries({ queryKey: ['fixedSalaries'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (error) => {
-      toast.error(error.response?.data?.message || 'Failed to delete fixed salary');
+      toast.error(error.response?.data?.message || i18n.t('clinics:fixedSalaryToast.deleteError'));
     },
   });
 }

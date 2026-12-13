@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -7,43 +8,64 @@ import {
   Plus,
   Filter,
   Trash2,
-  X,
   Loader2,
-  Package,
-  Users,
-  Coffee,
   Building2,
   CalendarDays,
-  DollarSign,
-  AlertCircle,
   ArrowRight,
   Pencil,
-  FlaskConical,
-  CheckCircle2,
   Wallet,
 } from 'lucide-react';
-import { useExpenseSummary, useCreateExpense, useUpdateExpense, useDeleteExpense, useExpenses } from '../hooks/useExpenses';
+import { useExpenseSummary, useDeleteExpense, useExpenses } from '../hooks/useExpenses';
 import { useClinics } from '../hooks/useClinics';
+import { usePlan } from '../hooks/usePlan';
+import { PlanLockPill, TeaserBlurOverlay } from '../components/subscription/PlanTeaserGate';
+import ExpenseFormModal from '../components/expenses/ExpenseFormModal';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CONFIG } from '../utils/expenseCategories';
+import { toLocalDateString } from '../utils/dateUtils';
 import MobileFAB from '../components/MobileFAB';
 import Card from '../components/Card';
 import SEO from '../components/common/SEO';
 
-const CATEGORIES = ['Material', 'Salaries', 'Lab', 'Other'];
-
-const CATEGORY_CONFIG = {
-  Material: { icon: Package, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20', badge: 'bg-blue-500/10 text-blue-600' },
-  Salaries: { icon: Users, color: 'text-emerald-500', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', badge: 'bg-emerald-500/10 text-emerald-600' },
-  Lab: { icon: FlaskConical, color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-purple-500/20', badge: 'bg-purple-500/10 text-purple-600' },
-  Other: { icon: Coffee, color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20', badge: 'bg-amber-500/10 text-amber-600' },
-};
-
 const TIMEFRAME_KEYS = ['monthly', 'yearly', 'all'];
 
+const STARTER_EXPENSE_TEASER = {
+  summary: {
+    totalExpenses: 18400,
+    byCategory: [
+      { category: 'Material', total: 8200 },
+      { category: 'Salaries', total: 5500 },
+      { category: 'Lab', total: 3400 },
+      { category: 'Other', total: 1300 },
+    ],
+  },
+  recent: [
+    {
+      _id: 'teaser-1',
+      category: 'Material',
+      description: 'Composite & Bonding Restorative Kit',
+      amount: 4200,
+      date: new Date().toISOString(),
+      clinic_id: { name: 'Maadi Dental Center' },
+    },
+    {
+      _id: 'teaser-2',
+      category: 'Lab',
+      description: 'Zirconia Crown Lab Fee',
+      amount: 3400,
+      date: new Date().toISOString(),
+      clinic_id: { name: 'Zamalek Smile Studio' },
+    },
+  ],
+};
+
 export default function ExpensesPage() {
-  const { t, i18n } = useTranslation(['expenses', 'common']);
+  const { t, i18n } = useTranslation(['expenses', 'common', 'subscription']);
   const isRtl = i18n.language?.startsWith('ar');
   const dateLocale = isRtl ? 'ar-EG' : 'en-GB';
+  const numberLocale = isRtl ? 'ar-EG' : 'en-US';
   const navigate = useNavigate();
+  const { can, openUpgradeModal } = usePlan();
+  const canFinancial = can('allowFinancialAnalytics');
 
   const [timeframe, setTimeframe] = useState('monthly');
   const [filterClinic, setFilterClinic] = useState('');
@@ -56,8 +78,12 @@ export default function ExpensesPage() {
   const { data: clinicsData } = useClinics();
   const clinics = Array.isArray(clinicsData) ? clinicsData : clinicsData?.clinics || [];
 
-  const { data: summary, isLoading: summaryLoading } = useExpenseSummary(timeframe, filterClinic || undefined);
-  const { mutate: deleteExpenseFn } = useDeleteExpense();
+  const { data: summaryData, isLoading: summaryLoading } = useExpenseSummary(
+    timeframe,
+    filterClinic || undefined,
+    { enabled: canFinancial },
+  );
+  const { mutate: deleteExpenseFn, isPending: isDeleting } = useDeleteExpense();
 
   const recentFilters = useMemo(() => {
     const f = { page: 1, limit: 5 };
@@ -65,8 +91,8 @@ export default function ExpensesPage() {
     if (filterCategory) f.category = filterCategory;
     const now = new Date();
     if (timeframe === 'monthly') {
-      f.startDate = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-      f.endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+      f.startDate = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
+      f.endDate = toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0));
     } else if (timeframe === 'yearly') {
       f.startDate = `${now.getFullYear()}-01-01`;
       f.endDate = `${now.getFullYear()}-12-31`;
@@ -74,239 +100,345 @@ export default function ExpensesPage() {
     return f;
   }, [filterClinic, filterCategory, timeframe]);
 
-  const { data: recentData, isLoading: recentLoading } = useExpenses(recentFilters);
-  const recentExpenses = recentData?.expenses || [];
-  const totalRecords = recentData?.pagination?.totalItems || 0;
+  const { data: recentData, isLoading: recentLoading } = useExpenses(recentFilters, {
+    enabled: canFinancial,
+  });
+
+  const summary = canFinancial ? summaryData : STARTER_EXPENSE_TEASER.summary;
+  const recentExpenses = canFinancial ? recentData?.expenses || [] : STARTER_EXPENSE_TEASER.recent;
+  const totalRecords = canFinancial
+    ? recentData?.pagination?.totalItems || 0
+    : STARTER_EXPENSE_TEASER.recent.length;
+
+  const handleOpenAddExpense = () => {
+    if (!canFinancial) {
+      openUpgradeModal({ defaultPlan: 'pro', triggerFeature: 'allowFinancialAnalytics' });
+      return;
+    }
+    setAddModal(true);
+  };
 
   const handleDelete = (id) => {
     deleteExpenseFn(id, { onSuccess: () => setDeleteConfirm(null) });
   };
 
-  const totalExpenses = summary?.totalExpenses || 0;
+  const totalExpenses = Number(summary?.totalExpenses) || 0;
 
   return (
-    <div className="max-w-full overflow-x-hidden space-y-8 animate-in fade-in duration-500 pb-24 sm:pb-8">
+    <div className="max-w-full overflow-x-hidden space-y-6 sm:space-y-8 pb-24 sm:pb-8">
       <SEO title={`${t('title')} | DentStory`} />
 
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-2 border-b border-neutral-light/30">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-3 border-b border-neutral-light/50">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <div className="w-2 h-8 bg-error rounded-full" />
-            <h1 className={`text-3xl sm:text-4xl font-black text-base-content tracking-tight ${isRtl ? '' : 'uppercase italic'}`}>
+            <div className="w-2 h-8 bg-error rounded-full shrink-0" />
+            <h1 className={`text-2xl sm:text-4xl font-black text-base-content tracking-tight ${isRtl ? '' : 'uppercase italic'}`}>
               {t('title')}
             </h1>
           </div>
-          <p className="text-base-content/50 text-sm font-medium ms-5">
+          <p className="text-base-content/65 text-sm font-medium ms-5">
             {t('noExpensesDesc')}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <button
-            onClick={() => navigate('/expenses/records')}
-            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-base-200 text-base-content text-sm font-bold hover:bg-base-300 transition-all border border-base-content/10 active:scale-95"
+            type="button"
+            onClick={() => {
+              if (!canFinancial) {
+                openUpgradeModal({ defaultPlan: 'pro', triggerFeature: 'allowFinancialAnalytics' });
+                return;
+              }
+              navigate('/expenses/records');
+            }}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-base-200 text-base-content text-xs sm:text-sm font-bold hover:bg-base-300 transition-all border border-neutral-light cursor-pointer"
           >
-            <Receipt size={18} />
-            {t('actions.viewRecords')}
+            <Receipt size={17} />
+            <span>{t('actions.viewRecords')}</span>
+            {!canFinancial && <PlanLockPill requiredPlan="pro" />}
           </button>
           <button
-            onClick={() => setAddModal(true)}
-            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/20 active:scale-95"
+            type="button"
+            onClick={handleOpenAddExpense}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-error text-white text-xs sm:text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/20 cursor-pointer"
           >
-            <Plus size={18} />
-            {t('actions.addExpense')}
+            <Plus size={17} />
+            <span>{t('actions.addExpense')}</span>
+            {!canFinancial && (
+              <PlanLockPill requiredPlan="pro" className="bg-white/20 text-white border-white/30" />
+            )}
           </button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white dark:bg-base-200/50 p-2 rounded-2xl border border-slate-200 dark:border-neutral-light/50 shadow-sm">
-        <div className={`px-3 py-1.5 flex items-center gap-2 text-[10px] font-black text-base-content/40 sm:border-e border-slate-200 dark:border-neutral-light/30 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 bg-base-200/70 p-2.5 rounded-2xl border border-neutral-light">
+        <div className={`px-2.5 py-1 flex items-center gap-2 text-[10px] font-black text-base-content/60 sm:border-e border-neutral-light shrink-0 ${isRtl ? '' : 'uppercase tracking-widest'}`}>
           <Filter size={12} />
-          {t('filters')}
+          <span>{t('filters')}</span>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center flex-1">
           <select
             value={timeframe}
             onChange={(e) => setTimeframe(e.target.value)}
-            className={`select select-sm font-black text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none ${isRtl ? '' : 'uppercase tracking-widest'}`}
+            className={`select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-base-100 border border-neutral-light ${isRtl ? '' : 'uppercase tracking-wider'}`}
           >
             {TIMEFRAME_KEYS.map((tf) => (
-              <option key={tf} value={tf}>{t(`timeframe.${tf}`)}</option>
+              <option key={tf} value={tf}>
+                {t(`timeframe.${tf}`)}
+              </option>
             ))}
           </select>
 
           <select
             value={filterClinic}
             onChange={(e) => setFilterClinic(e.target.value)}
-            className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
+            className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-base-100 border border-neutral-light max-w-full sm:max-w-[200px]"
           >
             <option value="">{t('filter.allClinics')}</option>
             {clinics.map((c) => (
-              <option key={c._id} value={c._id}>{c.name}</option>
+              <option key={c._id} value={c._id}>
+                {c.name}
+              </option>
             ))}
           </select>
 
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-slate-100 hover:bg-slate-200 dark:bg-base-200 dark:hover:bg-base-300 transition-colors border-none"
+            className="select select-sm font-bold text-xs focus:ring-0 cursor-pointer bg-base-100 border border-neutral-light"
           >
             <option value="">{t('filter.allCategories')}</option>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>{t(`categories.${cat}`)}</option>
+            {EXPENSE_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {t(`categories.${cat}`)}
+              </option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryCard
-          icon={Wallet}
-          label={t('summary.totalExpenses')}
-          value={totalExpenses}
-          colorClass="text-indigo-500"
-          loading={summaryLoading}
-          delay={0}
-          percentage={100}
-          isTotal
-          currency={t('common:currency')}
-          isRtl={isRtl}
-        />
-        {CATEGORIES.map((cat, i) => {
-          const catData = (summary?.byCategory || []).find((c) => c.category === cat);
-          const config = CATEGORY_CONFIG[cat];
-          return (
-            <SummaryCard
-              key={cat}
-              icon={config.icon}
-              label={t(`categories.${cat}`)}
-              value={catData?.total || 0}
-              colorClass={config.color}
-              loading={summaryLoading}
-              delay={0.05 * (i + 1)}
-              currency={t('common:currency')}
-              isRtl={isRtl}
-            />
-          );
-        })}
-      </div>
-
-      {/* Recent Expenses + View All */}
-      <div className="bg-white dark:bg-base-200 border border-slate-200 dark:border-base-content/10 rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-base-content/5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-error/10 flex items-center justify-center">
-              <Receipt size={16} className="text-error" />
-            </div>
-            <h2 className="text-base font-bold text-base-content">{t('recentExpenses')}</h2>
-          </div>
-          {totalRecords > 0 && (
-            <span className="text-xs font-bold text-base-content/40">{t('recentTotal', { count: totalRecords })}</span>
-          )}
-        </div>
-
-        {recentLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="animate-spin text-primary" size={28} />
-          </div>
-        ) : recentExpenses.length === 0 ? (
-          <div className="text-center py-16 px-4 bg-gradient-to-b from-base-200 to-base-100">
-            <div className="relative w-20 h-20 mx-auto mb-4">
-              <div className="absolute inset-0 bg-error/20 rounded-full animate-ping opacity-50" />
-              <div className="relative w-full h-full rounded-full bg-base-100 shadow-xl border border-base-content/5 flex items-center justify-center">
-                <Receipt size={32} className="text-error" />
-              </div>
-            </div>
-            <h3 className="text-lg font-black text-base-content tracking-tight mb-2">{t('emptyState.title')}</h3>
-            <p className="text-sm font-medium text-base-content/50 max-w-sm mx-auto mb-6 leading-relaxed">
-              {t('emptyState.desc')}
-            </p>
-            <button
-              onClick={() => setAddModal(true)}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-error text-white text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/30 hover:-translate-y-0.5"
-            >
-              <Plus size={18} />
-              {t('emptyState.logFirst')}
-            </button>
-          </div>
-        ) : (
-          <div className="divide-y divide-base-content/5">
-            {recentExpenses.map((exp, index) => {
-              const config = CATEGORY_CONFIG[exp.category] || CATEGORY_CONFIG.Other;
-              const CatIcon = config.icon;
-              return (
-                <motion.div
-                  key={exp._id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05, duration: 0.3 }}
-                  className="flex items-center gap-4 px-6 py-4 hover:bg-base-100/50 transition-colors group relative"
-                >
-                  <div className="absolute inset-y-0 start-0 w-1 bg-transparent group-hover:bg-error/50 transition-colors" />
-                  <div className={`w-9 h-9 rounded-lg ${config.bg} ${config.border} border flex items-center justify-center shrink-0`}>
-                    <CatIcon size={16} className={config.color} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${isRtl ? '' : 'uppercase'} ${config.badge}`}>
-                        {t(`categories.${exp.category}`, exp.category)}
-                      </span>
-                      {exp.clinic_id?.name && (
-                        <span className="text-[10px] font-medium text-base-content/40 flex items-center gap-1">
-                          <Building2 size={9} />
-                          {exp.clinic_id.name}
-                        </span>
+      {(() => {
+        const expensesBody = (
+          <div className="space-y-6">
+            {/* Hero Total Expenses Banner + 4-Column Category Share Grid */}
+            <div className="space-y-4">
+              <Card className="p-4 sm:p-6 border-neutral-light bg-base-200/70">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-error/10 border border-error/20 flex items-center justify-center text-error shrink-0">
+                      <Wallet size={24} />
+                    </div>
+                    <div>
+                      <p className={`text-xs font-bold text-base-content/65 ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+                        {t('summary.totalExpenses')}
+                      </p>
+                      {summaryLoading && canFinancial ? (
+                        <div className="h-8 w-32 bg-base-300 rounded-lg animate-pulse mt-1" />
+                      ) : (
+                        <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
+                          <span className="text-2xl sm:text-4xl font-black text-base-content tracking-tight">
+                            {totalExpenses.toLocaleString(numberLocale)}
+                          </span>
+                          <span className="text-xs font-bold text-base-content/60">{t('common:currency')}</span>
+                        </div>
                       )}
                     </div>
-                    <p className="text-sm font-semibold text-base-content truncate">{exp.description || '—'}</p>
-                    <p className="text-[11px] text-base-content/40 font-medium mt-0.5 flex items-center gap-1">
-                      <CalendarDays size={10} />
-                      {new Date(exp.date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </p>
                   </div>
-                  <div className="text-end shrink-0">
-                    <p className="text-sm font-black text-error">
-                      {exp.amount.toLocaleString()} <span className="text-[10px] font-bold opacity-50">{t('common:currency')}</span>
-                    </p>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-3 py-1.5 rounded-xl bg-base-100 border border-neutral-light text-xs font-bold text-base-content/75 tabular-nums">
+                      {t(`timeframe.${timeframe}`)}
+                    </span>
+                    {totalRecords > 0 && (
+                      <span className="px-3 py-1.5 rounded-xl bg-error/10 border border-error/20 text-xs font-bold text-error tabular-nums">
+                        {t('recentTotal', { count: totalRecords })}
+                      </span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
-                    <button
-                      onClick={() => setEditModal(exp)}
-                      className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-                      title={t('actions.edit')}
-                    >
-                      <Pencil size={12} />
-                    </button>
-                    <button
-                      onClick={() => setDeleteConfirm(exp._id)}
-                      className="w-7 h-7 rounded-lg bg-error/10 text-error flex items-center justify-center hover:bg-error/20 transition-colors"
-                      title={t('actions.delete')}
-                    >
-                      <Trash2 size={12} />
-                    </button>
+                </div>
+              </Card>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                {EXPENSE_CATEGORIES.map((cat, i) => {
+                  const catData = (summary?.byCategory || []).find((c) => c.category === cat);
+                  const catTotal = Number(catData?.total) || 0;
+                  const pct = totalExpenses > 0 ? Math.round((catTotal / totalExpenses) * 100) : 0;
+                  const config = EXPENSE_CATEGORY_CONFIG[cat];
+                  const isActiveCat = filterCategory === cat;
+
+                  return (
+                    <SummaryCard
+                      key={cat}
+                      icon={config.icon}
+                      label={t(`categories.${cat}`)}
+                      value={catTotal}
+                      colorClass={config.color}
+                      loading={summaryLoading && canFinancial}
+                      delay={0.05 * (i + 1)}
+                      percentage={pct}
+                      currency={t('common:currency')}
+                      isRtl={isRtl}
+                      numberLocale={numberLocale}
+                      active={isActiveCat}
+                      onClick={() => setFilterCategory((prev) => (prev === cat ? '' : cat))}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Recent Expenses + View All */}
+            <div className="bg-base-200 border border-neutral-light rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-4 sm:px-6 py-4 border-b border-neutral-light flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-error/10 flex items-center justify-center shrink-0">
+                    <Receipt size={16} className="text-error" />
                   </div>
-                </motion.div>
-              );
-            })}
+                  <h2 className="text-sm sm:text-base font-bold text-base-content">{t('recentExpenses')}</h2>
+                </div>
+                {totalRecords > 0 && (
+                  <span className="text-xs font-bold text-base-content/60 tabular-nums">
+                    {t('recentTotal', { count: totalRecords })}
+                  </span>
+                )}
+              </div>
+
+              {recentLoading && canFinancial ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="animate-spin text-primary" size={28} />
+                </div>
+              ) : recentExpenses.length === 0 ? (
+                <div className="text-center py-14 px-4 bg-base-100/40">
+                  <div className="w-16 h-16 rounded-full bg-base-100 shadow-md border border-neutral-light flex items-center justify-center mx-auto mb-4">
+                    <Receipt size={28} className="text-error" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-black text-base-content tracking-tight mb-1.5">
+                    {t('emptyState.title')}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-medium text-base-content/65 max-w-sm mx-auto mb-5 leading-relaxed">
+                    {t('emptyState.desc')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddExpense}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-error text-white text-xs sm:text-sm font-bold hover:bg-error/90 transition-all shadow-lg shadow-error/25 cursor-pointer"
+                  >
+                    <Plus size={16} />
+                    <span>{t('emptyState.logFirst')}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-neutral-light">
+                  {recentExpenses.map((exp, index) => {
+                    const config = EXPENSE_CATEGORY_CONFIG[exp.category] || EXPENSE_CATEGORY_CONFIG.Other;
+                    const CatIcon = config.icon;
+                    return (
+                      <motion.div
+                        key={exp._id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.04, duration: 0.25 }}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-4 sm:px-6 py-4 hover:bg-base-100/60 transition-colors group relative"
+                      >
+                        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                          <div className={`w-9 h-9 rounded-lg ${config.bg} ${config.border} border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0`}>
+                            <CatIcon size={16} className={config.color} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isRtl ? '' : 'uppercase'} ${config.badge}`}>
+                                {t(`categories.${exp.category}`, exp.category)}
+                              </span>
+                              {exp.clinic_id?.name && (
+                                <span className="text-[11px] font-medium text-base-content/65 flex items-center gap-1 truncate max-w-[190px]">
+                                  <Building2 size={10} className="shrink-0" />
+                                  <span className="truncate">{exp.clinic_id.name}</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm font-semibold text-base-content break-words sm:truncate">
+                              {exp.description || '—'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-4 ps-12 sm:ps-0 shrink-0">
+                          <div className="text-start sm:text-end">
+                            <p className="text-sm sm:text-base font-black text-error tabular-nums">
+                              {(Number(exp.amount) || 0).toLocaleString(numberLocale)}{' '}
+                              <span className="text-[10px] font-bold opacity-75">{t('common:currency')}</span>
+                            </p>
+                            <p className="text-[11px] text-base-content/60 font-medium flex items-center sm:justify-end gap-1 tabular-nums">
+                              <CalendarDays size={10} className="shrink-0" />
+                              <span>
+                                {new Date(exp.date).toLocaleDateString(dateLocale, {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </span>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setEditModal(exp)}
+                              className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors cursor-pointer"
+                              title={t('actions.edit')}
+                              aria-label={t('actions.edit')}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirm(exp._id)}
+                              className="w-8 h-8 rounded-lg bg-error/10 text-error flex items-center justify-center hover:bg-error/20 transition-colors cursor-pointer"
+                              title={t('actions.delete')}
+                              aria-label={t('actions.delete')}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* View All Records Button */}
+              {totalRecords > 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/expenses/records')}
+                  className="w-full flex items-center justify-center gap-2 px-6 py-4 border-t border-neutral-light text-sm font-bold text-error hover:bg-error/5 transition-colors group cursor-pointer"
+                >
+                  <span className="tabular-nums">{t('actions.viewAllRecordsCount', { count: totalRecords })}</span>
+                  <ArrowRight size={16} className="rtl:rotate-180 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform" />
+                </button>
+              )}
+            </div>
           </div>
-        )}
+        );
 
-        {/* View All Records Button */}
-        {totalRecords > 0 && (
-          <button
-            onClick={() => navigate('/expenses/records')}
-            className="w-full flex items-center justify-center gap-2 px-6 py-4 border-t border-base-content/5 text-sm font-bold text-error hover:bg-error/5 transition-colors group"
+        return canFinancial ? (
+          expensesBody
+        ) : (
+          <TeaserBlurOverlay
+            title={t('subscription:gates.expensesTeaserTitle')}
+            description={t('subscription:gates.expensesTeaserDesc')}
+            featureKey="allowFinancialAnalytics"
+            requiredPlan="pro"
           >
-            {t('actions.viewAllRecordsCount', { count: totalRecords })}
-            <ArrowRight size={16} className="rtl:rotate-180 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 transition-transform" />
-          </button>
-        )}
-      </div>
+            {expensesBody}
+          </TeaserBlurOverlay>
+        );
+      })()}
 
-      {/* Add Expense Modal */}
+      {/* Shared Add Expense Modal */}
       <AnimatePresence>
         {addModal && (
           <ExpenseFormModal
@@ -316,7 +448,7 @@ export default function ExpensesPage() {
         )}
       </AnimatePresence>
 
-      {/* Edit Expense Modal */}
+      {/* Shared Edit Expense Modal */}
       <AnimatePresence>
         {editModal && (
           <ExpenseFormModal
@@ -332,22 +464,39 @@ export default function ExpensesPage() {
         {deleteConfirm && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               onClick={() => setDeleteConfirm(null)}
-              className="absolute inset-0 bg-base-neutral/80 backdrop-blur-sm cursor-pointer"
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer"
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
-              className="relative bg-base-100 rounded-2xl shadow-xl max-w-sm w-full z-10 border border-neutral-light/50 p-6 text-center"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="relative bg-base-100 rounded-2xl shadow-xl max-w-sm w-full z-10 border border-neutral-light p-6 text-center"
             >
               <div className="w-12 h-12 rounded-full bg-error/10 flex items-center justify-center mx-auto mb-4">
                 <Trash2 size={24} className="text-error" />
               </div>
-              <h3 className="font-bold text-lg mb-2">{t('actions.removeExpense')}</h3>
+              <h3 className="font-bold text-lg text-base-content mb-2">{t('actions.removeExpense')}</h3>
               <p className="text-sm text-base-content/70 mb-6">{t('messages.removeWarning')}</p>
               <div className="flex gap-3">
-                <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 rounded-xl font-semibold hover:bg-base-200 transition-colors text-base-content/70">{t('common:actions.cancel')}</button>
-                <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 rounded-xl bg-error text-white font-semibold hover:bg-error/90 transition-colors">{t('actions.removeConfirmBtn')}</button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirm(null)}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-semibold hover:bg-base-200 transition-colors text-base-content/70 border border-neutral-light cursor-pointer"
+                >
+                  {t('common:actions.cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => handleDelete(deleteConfirm)}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-error text-white font-semibold hover:bg-error/90 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  {t('actions.removeConfirmBtn')}
+                </button>
               </div>
             </motion.div>
           </div>
@@ -356,7 +505,7 @@ export default function ExpensesPage() {
 
       <MobileFAB
         icon={Plus}
-        onClick={() => setAddModal(true)}
+        onClick={handleOpenAddExpense}
         label={t('actions.addExpense')}
         colorClass="bg-error text-white shadow-error/20"
       />
@@ -364,242 +513,81 @@ export default function ExpensesPage() {
   );
 }
 
-function SummaryCard({ icon: Icon, label, value, colorClass, loading, delay = 0, percentage = null, isTotal = false, currency = 'EGP', isRtl = false }) {
+function SummaryCard({
+  icon,
+  label,
+  value,
+  colorClass,
+  loading,
+  delay = 0,
+  percentage = 0,
+  currency = 'EGP',
+  isRtl = false,
+  numberLocale = 'en-US',
+  active = false,
+  onClick,
+}) {
+  const IconComp = icon;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay }}
+      transition={{ duration: 0.45, delay }}
     >
-      <Card className="relative overflow-hidden group hover:shadow-xl transition-all duration-300 border-slate-200 dark:border-neutral-light/50 hover:border-primary/30 bg-white dark:bg-base-100 shadow-sm">
-        <div className={`absolute top-0 end-0 w-32 h-32 -me-8 -mt-8 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity duration-300 group-hover:scale-110 transform ${colorClass}`}>
-          <Icon size={120} />
-        </div>
-
-        <div className="relative z-10 flex flex-col h-full">
-          <div className="flex items-start justify-between mb-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner ${colorClass.replace('text-', 'bg-').replace(/\d+/, '500/15')}`}>
-              <Icon size={24} className={colorClass} />
-            </div>
-            {percentage !== null && !isTotal && (
-              <div className="flex items-center gap-1 bg-base-content/5 px-2 py-1 rounded-lg">
-                <span className="text-[10px] font-black text-base-content/60">{percentage}%</span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex-1">
-            <h3 className={`text-[11px] font-black text-base-content/50 mb-1 ${isRtl ? '' : 'uppercase tracking-widest'}`}>{label}</h3>
-            {loading ? (
-              <div className="h-9 w-24 bg-base-200 rounded-lg animate-pulse" />
-            ) : (
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-black text-base-content tracking-tighter">
-                  {value.toLocaleString()}
-                </p>
-                <span className="text-xs font-bold text-base-content/40">{currency}</span>
-              </div>
-            )}
-          </div>
-
-          {percentage !== null && !isTotal && !loading && (
-            <div className="mt-4 w-full h-1.5 bg-base-content/5 rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${percentage}%` }}
-                transition={{ duration: 1, delay: delay + 0.2, ease: 'easeOut' }}
-                className={`h-full rounded-full ${colorClass.replace('text-', 'bg-')}`}
-              />
-            </div>
-          )}
-        </div>
-      </Card>
-    </motion.div>
-  );
-}
-
-function ExpenseFormModal({ clinics, expense, onClose }) {
-  const { t } = useTranslation(['expenses', 'common']);
-  const isEdit = !!expense;
-  const { mutate: createFn, isPending: isCreating } = useCreateExpense();
-  const { mutate: updateFn, isPending: isUpdating } = useUpdateExpense();
-  const isPending = isCreating || isUpdating;
-
-  const [category, setCategory] = useState(expense?.category || '');
-  const [amount, setAmount] = useState(expense?.amount || '');
-  const [description, setDescription] = useState(expense?.description || '');
-  const [clinicId, setClinicId] = useState(expense?.clinic_id?._id || expense?.clinic_id || '');
-  const [date, setDate] = useState(
-    expense?.date
-      ? new Date(expense.date).toISOString().split('T')[0]
-      : new Date().toISOString().split('T')[0]
-  );
-  const [error, setError] = useState('');
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setError('');
-
-    if (!clinicId) return setError(t('validation.selectClinic'));
-    if (!category) return setError(t('validation.selectCategory'));
-    if (!amount || Number(amount) <= 0) return setError(t('validation.validAmount'));
-
-    const payload = {
-      clinic_id: clinicId,
-      category,
-      amount: Number(amount),
-      description: description.trim(),
-      date,
-    };
-
-    if (isEdit) {
-      updateFn(
-        { id: expense._id, data: payload },
-        { onSuccess: () => onClose() }
-      );
-    } else {
-      createFn(payload, { onSuccess: () => onClose() });
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-base-neutral/80 backdrop-blur-sm cursor-pointer"
-      />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="relative bg-base-100 rounded-2xl shadow-xl max-w-md w-full z-10 border border-neutral-light/50 overflow-hidden"
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        className="w-full text-start cursor-pointer block h-full"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-base-content/5">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-error/10 flex items-center justify-center">
-              <Receipt size={18} className="text-error" />
-            </div>
-            <h2 className="text-lg font-bold text-base-content">{isEdit ? t('editExpense') : t('addExpense')}</h2>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-base-200 transition-colors text-base-content/50">
-            <X size={18} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content flex items-center gap-2">
-              <Building2 size={14} className="text-primary" /> {t('form.clinic')}
-            </label>
-            <select
-              value={clinicId}
-              onChange={(e) => setClinicId(e.target.value)}
-              className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-            >
-              <option value="">{t('form.selectClinic')}</option>
-              {clinics.map((c) => (
-                <option key={c._id} value={c._id}>{c.name}</option>
-              ))}
-            </select>
+        <Card
+          className={`relative overflow-hidden group hover:shadow-lg transition-all duration-300 bg-base-100 h-full ${
+            active ? 'border-primary ring-2 ring-primary/25' : 'border-neutral-light hover:border-primary/40'
+          }`}
+        >
+          <div className={`absolute top-0 end-0 w-24 h-24 -me-6 -mt-6 opacity-[0.04] group-hover:opacity-[0.09] transition-opacity duration-300 ${colorClass}`}>
+            <IconComp size={96} />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content">{t('form.category')}</label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {CATEGORIES.map((cat) => {
-                const config = CATEGORY_CONFIG[cat];
-                const CatIcon = config.icon;
-                const isSelected = category === cat;
-                return (
-                  <button
-                    type="button"
-                    key={cat}
-                    onClick={() => setCategory(cat)}
-                    className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all text-xs font-bold ${isSelected
-                      ? `${config.bg} ${config.border} ${config.color} ring-2 ring-offset-1 ring-offset-base-100 ${config.border.replace('border-', 'ring-')}`
-                      : 'border-base-content/10 text-base-content/50 hover:border-base-content/20'
-                      }`}
-                  >
-                    <CatIcon size={20} />
-                    {t(`categories.${cat}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-bold text-base-content flex items-center gap-2">
-                <DollarSign size={14} className="text-error" /> {t('form.amount')}
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  autoFocus
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  min="0"
-                  step="0.01"
-                  className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 ps-14 pe-4 text-lg font-black text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-                <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-base-content/40">{t('common:currency')}</span>
+          <div className="relative z-10 flex flex-col h-full">
+            <div className="flex items-start justify-between mb-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${colorClass.replace('text-', 'bg-').replace(/\d+/, '500/15')}`}>
+                <IconComp size={20} className={colorClass} />
+              </div>
+              <div className="flex items-center gap-1 bg-base-200 border border-neutral-light px-2 py-0.5 rounded-lg">
+                <span className="text-[11px] font-black text-base-content/75 tabular-nums">{percentage}%</span>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-bold text-base-content flex items-center gap-2">
-                <CalendarDays size={14} className="text-amber-500" /> {t('form.date')}
-              </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm font-medium text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all h-[52px]"
-              />
+
+            <div className="flex-1 min-w-0">
+              <h3 className={`text-[11px] font-black text-base-content/65 mb-1 truncate ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+                {label}
+              </h3>
+              {loading ? (
+                <div className="h-8 w-20 bg-base-200 rounded-lg animate-pulse" />
+              ) : (
+                <div className="flex items-baseline gap-1 tabular-nums flex-wrap">
+                  <p className="text-xl sm:text-2xl font-black text-base-content tracking-tight">
+                    {(Number(value) || 0).toLocaleString(numberLocale)}
+                  </p>
+                  <span className="text-[11px] font-bold text-base-content/60">{currency}</span>
+                </div>
+              )}
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold text-base-content">
-              {t('form.description')} <span className="text-base-content/30 font-medium">{t('form.optional')}</span>
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              placeholder={t('form.descriptionPlaceholder')}
-              className="w-full bg-base-200 border border-base-content/10 rounded-xl py-3 px-4 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
-            />
+            {!loading && (
+              <div className="mt-3.5 w-full h-1.5 bg-base-200 rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
+                  transition={{ duration: 0.8, delay: delay + 0.15, ease: 'easeOut' }}
+                  className={`h-full rounded-full ${colorClass.replace('text-', 'bg-')}`}
+                />
+              </div>
+            )}
           </div>
-
-          {error && (
-            <div className="flex items-center gap-2 text-error text-xs font-bold bg-error/5 p-3 rounded-xl">
-              <AlertCircle size={14} />
-              {error}
-            </div>
-          )}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-3 rounded-xl font-bold text-sm hover:bg-base-200 transition-colors text-base-content/60 border border-base-content/10"
-            >
-              {t('common:actions.cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="flex-1 px-4 py-3 rounded-xl bg-error text-white font-bold text-sm hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-error/20 flex items-center justify-center gap-2"
-            >
-              {isPending ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
-              {isEdit ? t('form.update') : t('form.submit')}
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </div>
+        </Card>
+      </button>
+    </motion.div>
   );
 }

@@ -20,15 +20,24 @@ const invalidateOwnPortfolio = (qc, initiatingDentistId) => {
  * Fetch a public portfolio by slug.
  * Uses raw axios (no auth interceptor) for truly public access.
  */
-export function usePublicPortfolio(slug, page = 1, limit = 12, treatmentType = 'All') {
+export function usePublicPortfolio(
+  slug,
+  page = 1,
+  limit = 12,
+  treatmentType = 'All',
+  beforeAfter = false
+) {
   return useQuery({
-    queryKey: ['publicPortfolio', slug, page, limit, treatmentType],
+    queryKey: ['publicPortfolio', slug, page, limit, treatmentType, Boolean(beforeAfter)],
     queryFn: async () => {
       const envUrl = import.meta.env.VITE_API_URL;
       const baseUrl = (!envUrl || envUrl === 'undefined' || envUrl === '/') ? '' : envUrl.replace(/\/+$/, '');
       let url = `${baseUrl}/api/portfolio/${slug}?page=${page}&limit=${limit}`;
       if (treatmentType && treatmentType !== 'All') {
         url += `&treatmentType=${encodeURIComponent(treatmentType)}`;
+      }
+      if (beforeAfter) {
+        url += '&beforeAfter=true';
       }
       const token = useAuthStore.getState().accessToken;
       const config = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
@@ -223,6 +232,91 @@ export function useDeletePortfolioCv() {
       qc.invalidateQueries({ queryKey: ['my-portfolio'] });
       qc.invalidateQueries({ queryKey: ['publicPortfolio'] });
       qc.invalidateQueries({ queryKey: ['public-portfolio'] });
+    },
+  });
+}
+
+/**
+ * Upload (or replace) the single featured clinical/intro video.
+ */
+export function useUploadPortfolioVideo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ file, title = '', trimStart, trimEnd, onProgress }) => {
+      const formData = new FormData();
+      formData.append('video', file);
+      if (title) {
+        formData.append('title', title);
+      }
+      if (typeof trimStart === 'number' && Number.isFinite(trimStart) && trimStart >= 0) {
+        formData.append('trimStart', String(trimStart));
+      }
+      if (typeof trimEnd === 'number' && Number.isFinite(trimEnd) && trimEnd > 0) {
+        formData.append('trimEnd', String(trimEnd));
+      }
+      const { data } = await api.post('/api/portfolio/featured-video', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          if (typeof onProgress === 'function' && evt?.total) {
+            onProgress(Math.min(100, Math.round((evt.loaded * 100) / evt.total)));
+          }
+        },
+      });
+      return data;
+    },
+    onMutate: () => ({ dentistId: getDentistId(useAuthStore.getState().user) }),
+    onSuccess: (_data, _vars, context) => {
+      invalidateOwnPortfolio(qc, context?.dentistId);
+      qc.invalidateQueries({ queryKey: ['myPortfolio'] });
+      qc.invalidateQueries({ queryKey: ['publicPortfolio'] });
+    },
+  });
+}
+
+/**
+ * Update featured video metadata (title, visibility) or upload a custom cover poster image.
+ */
+export function useUpdatePortfolioVideo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload) => {
+      if (payload?.posterFile) {
+        const formData = new FormData();
+        formData.append('poster', payload.posterFile);
+        if (payload.title !== undefined) formData.append('title', payload.title);
+        if (payload.isVisible !== undefined) formData.append('isVisible', String(payload.isVisible));
+        const { data } = await api.patch('/api/portfolio/featured-video', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return data;
+      }
+      const { data } = await api.patch('/api/portfolio/featured-video', payload);
+      return data;
+    },
+    onMutate: () => ({ dentistId: getDentistId(useAuthStore.getState().user) }),
+    onSuccess: (_data, _vars, context) => {
+      invalidateOwnPortfolio(qc, context?.dentistId);
+      qc.invalidateQueries({ queryKey: ['myPortfolio'] });
+      qc.invalidateQueries({ queryKey: ['publicPortfolio'] });
+    },
+  });
+}
+
+/**
+ * Delete the featured video from portfolio and Cloudinary.
+ */
+export function useDeletePortfolioVideo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.delete('/api/portfolio/featured-video');
+      return data;
+    },
+    onMutate: () => ({ dentistId: getDentistId(useAuthStore.getState().user) }),
+    onSuccess: (_data, _vars, context) => {
+      invalidateOwnPortfolio(qc, context?.dentistId);
+      qc.invalidateQueries({ queryKey: ['myPortfolio'] });
+      qc.invalidateQueries({ queryKey: ['publicPortfolio'] });
     },
   });
 }

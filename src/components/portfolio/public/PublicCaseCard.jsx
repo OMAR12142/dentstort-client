@@ -14,6 +14,7 @@ import {
   getCasePosterCategoryDisplay,
   getPhotoCaption,
   toEditorialTitleCase,
+  translatePortfolioSpecialty,
 } from '../../../utils/portfolioFormatters';
 
 const FILMSTRIP_GRID_COLS = {
@@ -55,6 +56,7 @@ export default function PublicCaseCard({
       ? [caseData.treatmentType]
       : ['General'];
   const primaryTreatment = treatmentList[0] || 'General';
+  const translatedPrimaryTreatment = translatePortfolioSpecialty(primaryTreatment, t);
   const extraTreatmentCount = Math.max(0, treatmentList.length - 1);
   const posterCategory = getCasePosterCategoryDisplay(caseData);
 
@@ -117,26 +119,26 @@ export default function PublicCaseCard({
       >
         {/* Top Featured Star (kept subtle if featured) */}
         {caseData.isFeatured && (
-          <span className="pointer-events-none absolute top-2 start-2.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold bg-white text-[#0D0F12] shadow-sm">
+          <span className="pointer-events-none absolute top-1.5 sm:top-2 start-1.5 sm:start-2.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold bg-white text-[#0D0F12] shadow-sm">
             <Star size={9} className="fill-current shrink-0" />
-            <span>{t('cases.featured', 'Featured')}</span>
+            <span className="hidden sm:inline">{t('cases.featured', 'Featured')}</span>
           </span>
         )}
 
         {/* Top Header Area (~25% height) */}
-        <header className="h-[25%] px-4 pt-3.5 pb-1.5 flex flex-col items-center justify-center text-center min-w-0">
+        <header className="h-[25%] px-2 sm:px-4 pt-2 sm:pt-3.5 pb-1 sm:pb-1.5 flex flex-col items-center justify-center text-center min-w-0">
           <span
-            className={`text-[7px] sm:text-[8px] font-mono font-bold tracking-[0.18em] text-slate-400/90 truncate ${
-              caseData.isFeatured ? 'max-w-[70%]' : 'max-w-[94%]'
+            className={`text-[6.5px] sm:text-[8px] font-mono font-bold tracking-[0.12em] sm:tracking-[0.18em] text-slate-400/90 truncate ${
+              caseData.isFeatured ? 'max-w-[78%] sm:max-w-[70%]' : 'max-w-[94%]'
             }`}
           >
             DENTSTORY ARCHIVE // {eyebrowCategory}
           </span>
-          <span aria-hidden="true" className="mt-1 mb-1 w-8 h-[1.5px] bg-white/30 rounded-full shrink-0" />
-          <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-white line-clamp-2 break-words leading-snug">
+          <span aria-hidden="true" className="mt-0.5 sm:mt-1 mb-0.5 sm:mb-1 w-6 sm:w-8 h-[1.5px] bg-white/30 rounded-full shrink-0" />
+          <h3 className="text-[11px] sm:text-base font-extrabold tracking-tight text-white line-clamp-1 sm:line-clamp-2 break-words leading-snug">
             {caseData.title}
           </h3>
-          <p className="mt-0.5 text-[10px] sm:text-xs italic text-slate-400 line-clamp-1 break-words max-w-[92%]">
+          <p className="hidden sm:block mt-0.5 text-xs italic text-slate-400 line-clamp-1 break-words max-w-[92%]">
             {subtitle}
           </p>
         </header>
@@ -144,7 +146,7 @@ export default function PublicCaseCard({
         {/* Center Cinema Filmstrip Band (~42% height) */}
         <div className="h-[42%] flex flex-col justify-between bg-[#08090B] border-y border-white/10">
           {/* Top 35mm Sprocket Strip */}
-          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 overflow-hidden select-none">
+          <div className="px-1.5 sm:px-2.5 py-1 sm:py-1.5 flex items-center justify-between gap-1 overflow-hidden select-none">
             {[...Array(14)].map((_, i) => (
               <span
                 key={i}
@@ -195,7 +197,7 @@ export default function PublicCaseCard({
           </div>
 
           {/* Bottom 35mm Sprocket Strip */}
-          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 overflow-hidden select-none">
+          <div className="px-1.5 sm:px-2.5 py-1 sm:py-1.5 flex items-center justify-between gap-1 overflow-hidden select-none">
             {[...Array(14)].map((_, i) => (
               <span
                 key={i}
@@ -244,17 +246,17 @@ export default function PublicCaseCard({
                 </div>
 
                 <span
-                  className={`text-sm sm:text-base font-black tracking-tight tabular-nums leading-none ${
+                  className={`text-[10px] sm:text-base font-black tracking-tight tabular-nums leading-none ${
                     isFinalNode ? 'text-white' : 'text-white/85'
                   }`}
                 >
                   0{idx + 1}
                 </span>
                 <span
-                  className={`mt-1 text-[7px] sm:text-[8px] font-bold line-clamp-2 leading-tight max-w-full px-0.5 ${
+                  className={`mt-0.5 sm:mt-1 text-[6px] sm:text-[8px] font-bold line-clamp-1 sm:line-clamp-2 leading-tight max-w-full px-0.5 ${
                     isFinalNode ? 'text-slate-200' : 'text-slate-400'
                   } ${
-                    /[\u0600-\u06FF]/.test(label) ? 'tracking-normal' : 'uppercase tracking-[0.12em]'
+                    /[\u0600-\u06FF]/.test(label) ? 'tracking-normal' : 'uppercase tracking-[0.06em] sm:tracking-[0.12em]'
                   }`}
                 >
                   {label}
@@ -265,17 +267,17 @@ export default function PublicCaseCard({
         </div>
 
         {/* Bottom DentStory Clinician Seal Footer (~11% height) */}
-        <footer className="h-[11%] shrink-0 px-3 pb-1.5 pt-1 flex items-center justify-center gap-1.5 border-t border-white/5 text-[8px] sm:text-[9px] font-bold text-slate-200 min-w-0">
+        <footer className="h-[11%] shrink-0 px-1.5 sm:px-3 pb-1 sm:pb-1.5 pt-0.5 sm:pt-1 flex items-center justify-center gap-1 sm:gap-1.5 border-t border-white/5 text-[6.5px] sm:text-[9px] font-bold text-slate-200 min-w-0">
           <span
             dir={isArabicDoc ? 'rtl' : 'ltr'}
             className={`truncate ${
-              isArabicDoc ? 'tracking-normal' : 'uppercase tracking-[0.18em]'
+              isArabicDoc ? 'tracking-normal' : 'uppercase tracking-[0.08em] sm:tracking-[0.18em]'
             }`}
           >
             {isArabicDoc ? doctorDisplayName : doctorDisplayName.toUpperCase()}
           </span>
           <span aria-hidden="true" className="text-white/35 shrink-0">·</span>
-          <span className="font-mono tracking-[0.18em] text-slate-400 shrink-0">
+          <span className="font-mono tracking-[0.06em] sm:tracking-[0.18em] text-slate-400 shrink-0">
             DENTSTORY.SITE
           </span>
         </footer>
@@ -300,22 +302,22 @@ export default function PublicCaseCard({
     const maxSigLen = Math.max(...stackedLines.map((l) => l.length));
     const sigTextSizeClass = isArabicHeadline
       ? stackedLines.length === 1
-        ? 'text-[24px] sm:text-[30px] leading-[1.18] tracking-normal'
-        : 'text-[20px] sm:text-[24px] leading-[1.15] tracking-normal'
+        ? 'text-[16px] sm:text-[30px] leading-[1.18] tracking-normal'
+        : 'text-[14px] sm:text-[24px] leading-[1.15] tracking-normal'
       : stackedLines.length === 1 && maxSigLen <= 5
-        ? 'text-[32px] sm:text-[40px] uppercase tracking-tighter leading-[0.88]'
+        ? 'text-[22px] sm:text-[40px] uppercase tracking-tighter leading-[0.88]'
         : stackedLines.length === 1 && maxSigLen <= 7
-          ? 'text-[26px] sm:text-[32px] uppercase tracking-tighter leading-[0.88]'
+          ? 'text-[19px] sm:text-[32px] uppercase tracking-tighter leading-[0.88]'
           : maxSigLen <= 7
-            ? 'text-[24px] sm:text-[30px] uppercase tracking-tighter leading-[0.88]'
-            : 'text-[19px] sm:text-[23px] uppercase tracking-tighter leading-[0.9]';
+            ? 'text-[17px] sm:text-[30px] uppercase tracking-tighter leading-[0.88]'
+            : 'text-[14px] sm:text-[23px] uppercase tracking-tighter leading-[0.9]';
     const rawSubtitle =
       (caseData.title && caseData.title.trim()) || posterCategory.categorySubtitle;
     const formattedSubtitle = toEditorialTitleCase(rawSubtitle);
 
     const renderWatermark = () => (
       <span
-        className="pointer-events-none absolute bottom-1.5 sm:bottom-2 end-2 sm:end-2.5 z-10 text-white/80 text-xs sm:text-sm italic drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)] truncate max-w-[78%]"
+        className="pointer-events-none absolute bottom-1 sm:bottom-2 end-1.5 sm:end-2.5 z-10 text-white/80 text-[9px] sm:text-sm italic drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)] truncate max-w-[78%]"
         style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Snell Roundhand', cursive" }}
       >
         {doctorDisplayName}
@@ -324,21 +326,21 @@ export default function PublicCaseCard({
 
     const renderStagePill = (label) =>
       label ? (
-        <span className="pointer-events-none absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-sm border border-white/25 text-[8px] sm:text-[9px] font-bold text-white/95 max-w-[82%] truncate">
+        <span className="pointer-events-none absolute top-1 sm:top-1.5 start-1 sm:start-1.5 z-10 px-1 sm:px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-sm border border-white/25 text-[7px] sm:text-[9px] font-bold text-white/95 max-w-[82%] truncate">
           {label}
         </span>
       ) : null;
 
     const subtitleBanner = (
-      <div className="w-[106%] -ms-2 py-1.5 px-2.5 rounded-sm bg-white/25 backdrop-blur-md border-y border-white/50 shadow-sm text-center flex flex-col items-center justify-center">
+      <div className="w-[106%] -ms-2 py-1 sm:py-1.5 px-1.5 sm:px-2.5 rounded-sm bg-white/25 backdrop-blur-md border-y border-white/50 shadow-sm text-center flex flex-col items-center justify-center">
         {!isSinglePhoto && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 mb-0.5 rounded-full bg-white/25 border border-white/40 text-[7px] sm:text-[8px] font-extrabold uppercase tracking-[0.12em] text-white">
+          <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 mb-0.5 rounded-full bg-white/25 border border-white/40 text-[6px] sm:text-[8px] font-extrabold uppercase tracking-[0.08em] sm:tracking-[0.12em] text-white">
             <span>{stepPills[0]}</span>
             <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span>
             <span>{stepPills[1]}</span>
           </span>
         )}
-        <h3 className="text-[10px] sm:text-[11px] font-bold tracking-wide text-white drop-shadow-sm line-clamp-2 leading-snug break-words">
+        <h3 className="text-[8.5px] sm:text-[11px] font-bold tracking-wide text-white drop-shadow-sm line-clamp-1 sm:line-clamp-2 leading-snug break-words">
           {formattedSubtitle}
         </h3>
       </div>
@@ -389,21 +391,21 @@ export default function PublicCaseCard({
 
         {/* Top Featured Star */}
         {caseData.isFeatured && (
-          <span className="pointer-events-none absolute top-2.5 start-2.5 z-30 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#2563EB] text-white shadow-sm">
+          <span className="pointer-events-none absolute top-1.5 sm:top-2.5 start-1.5 sm:start-2.5 z-30 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold bg-[#2563EB] text-white shadow-sm">
             <Star size={9} className="fill-current shrink-0" />
-            <span>{t('cases.featured', 'Featured')}</span>
+            <span className="hidden sm:inline">{t('cases.featured', 'Featured')}</span>
           </span>
         )}
 
         {/* Vertical Case Index Rail along Top-Start Edge */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute start-2 sm:start-2.5 z-20 select-none ${
-            caseData.isFeatured ? 'top-9' : 'top-3'
+          className={`pointer-events-none absolute start-1.5 sm:start-2.5 z-20 select-none ${
+            caseData.isFeatured ? 'top-7 sm:top-9' : 'top-2 sm:top-3'
           }`}
         >
           <span
-            className="block text-[7px] sm:text-[8px] font-mono font-bold tracking-[0.22em] text-white/60 whitespace-nowrap"
+            className="block text-[6px] sm:text-[8px] font-mono font-bold tracking-[0.16em] sm:tracking-[0.22em] text-white/60 whitespace-nowrap"
             style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
           >
             DENTSTORY // CASE
@@ -413,7 +415,7 @@ export default function PublicCaseCard({
         {/* Overlapping Bold Stacked Specialty Typography (Start Side, z-20) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 start-0 w-[62%] z-20 flex flex-col justify-center ps-3 sm:ps-4 select-none"
+          className="pointer-events-none absolute inset-y-0 start-0 w-[62%] z-20 flex flex-col justify-center ps-2 sm:ps-4 select-none"
         >
           {stackedLines.map((line, idx) => (
             <span
@@ -426,7 +428,7 @@ export default function PublicCaseCard({
         </div>
 
         {/* End Side Clinical Frame(s) + Frosted Subtitle Strip */}
-        <div className="relative z-10 h-full w-[58%] ms-auto flex flex-col justify-center items-center py-4 pe-3 sm:pe-4 gap-2">
+        <div className="relative z-10 h-full w-[58%] ms-auto flex flex-col justify-center items-center py-2 sm:py-4 pe-1.5 sm:pe-4 gap-1 sm:gap-2">
           {isSinglePhoto ? (
             <>
               {/* Single Unique Photo: Larger 4:3 Editorial Clinical Frame */}
@@ -492,10 +494,10 @@ export default function PublicCaseCard({
     const { verticalLetters, isArabicVertical } = posterCategory;
     const verticalLetterSizeClass =
       verticalLetters.length >= 5
-        ? 'text-2xl sm:text-3xl'
+        ? 'text-lg sm:text-3xl'
         : verticalLetters.length === 4
-          ? 'text-3xl sm:text-4xl'
-          : 'text-4xl sm:text-5xl';
+          ? 'text-xl sm:text-4xl'
+          : 'text-2xl sm:text-5xl';
     const backdropImg = frames.find(Boolean) || caseData.coverImage || caseData.selectedImages?.[0];
 
     return renderWrapper(
@@ -520,9 +522,9 @@ export default function PublicCaseCard({
 
         {/* Top Featured Star */}
         {caseData.isFeatured && (
-          <span className="pointer-events-none absolute top-2.5 start-2.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#EA580C] text-white shadow-sm">
+          <span className="pointer-events-none absolute top-1.5 sm:top-2.5 start-1.5 sm:start-2.5 z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold bg-[#EA580C] text-white shadow-sm">
             <Star size={9} className="fill-current shrink-0" />
-            <span>{t('cases.featured', 'Featured')}</span>
+            <span className="hidden sm:inline">{t('cases.featured', 'Featured')}</span>
           </span>
         )}
 
@@ -545,12 +547,12 @@ export default function PublicCaseCard({
         </div>
 
         {/* Start Column (~38% width): Top Status Telemetry + Outlined Letters + Dossier Plate */}
-        <div className="relative z-10 w-[38%] h-full flex flex-col items-center justify-between py-4 px-2.5">
+        <div className="relative z-10 w-[38%] h-full flex flex-col items-center justify-between py-2 sm:py-4 px-1.5 sm:px-2.5">
           {/* Top Status Telemetry */}
-          <div className={`w-full flex justify-start ${caseData.isFeatured ? 'mt-5' : ''}`}>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/55 backdrop-blur-sm border border-white/15 text-[7px] sm:text-[8px] font-mono font-bold tracking-[0.06em] text-white/90 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] shrink-0" />
-              <span>{t('public.verifiedCaseTag', 'Verified Case')}</span>
+          <div className={`w-full flex justify-start ${caseData.isFeatured ? 'mt-4 sm:mt-5' : ''}`}>
+            <span className="inline-flex items-center gap-1 px-1 sm:px-1.5 py-0.5 rounded bg-black/55 backdrop-blur-sm border border-white/15 text-[6px] sm:text-[8px] font-mono font-bold tracking-[0.04em] sm:tracking-[0.06em] text-white/90 max-w-full truncate">
+              <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-[#EA580C] shrink-0" />
+              <span className="truncate">{t('public.verifiedCaseTag', 'Verified Case')}</span>
             </span>
           </div>
 
@@ -558,7 +560,7 @@ export default function PublicCaseCard({
             {isArabicVertical ? (
               <span
                 dir="rtl"
-                className="text-center font-black text-base sm:text-xl leading-snug text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] break-words max-w-full px-1"
+                className="text-center font-black text-xs sm:text-xl leading-snug text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] break-words max-w-full px-1"
               >
                 {verticalLetters[0]}
               </span>
@@ -568,7 +570,7 @@ export default function PublicCaseCard({
                   key={idx}
                   className={`${verticalLetterSizeClass} font-black uppercase leading-none tracking-tight`}
                   style={{
-                    WebkitTextStroke: '1.5px #FFFFFF',
+                    WebkitTextStroke: '1.2px #FFFFFF',
                     color: 'transparent',
                   }}
                 >
@@ -580,11 +582,11 @@ export default function PublicCaseCard({
 
           {/* DentStory Dossier Signature Plate */}
           <div className="w-full flex justify-start">
-            <div className="max-w-full px-2 py-1 rounded-e-md bg-[#09090B]/80 backdrop-blur-md border border-white/15 border-s-2 border-s-[#EA580C] shadow-md">
-              <p className="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-white truncate leading-tight">
+            <div className="max-w-full px-1 sm:px-2 py-0.5 sm:py-1 rounded-e-md bg-[#09090B]/80 backdrop-blur-md border border-white/15 border-s-2 border-s-[#EA580C] shadow-md">
+              <p className="text-[6.5px] sm:text-[9px] font-bold uppercase tracking-wider text-white truncate leading-tight">
                 {isArabic ? doctorDisplayName : doctorDisplayName.toUpperCase()}
               </p>
-              <p className="text-[6px] sm:text-[7px] font-mono font-semibold tracking-[0.2em] text-white/60 leading-tight mt-0.5">
+              <p className="text-[5px] sm:text-[7px] font-mono font-semibold tracking-[0.14em] sm:tracking-[0.2em] text-white/60 leading-tight mt-0.5">
                 DENTSTORY
               </p>
             </div>
@@ -592,7 +594,7 @@ export default function PublicCaseCard({
         </div>
 
         {/* End Column (~62% width): 3 Stacked Square Frames + Burnt-Orange HUD Crosshairs */}
-        <div className="relative z-10 w-[62%] h-full flex flex-col justify-center gap-2 sm:gap-2.5 py-3.5 pe-3 sm:pe-4 ps-1.5">
+        <div className="relative z-10 w-[62%] h-full flex flex-col justify-center gap-1 sm:gap-2.5 py-2 sm:py-3.5 pe-1.5 sm:pe-4 ps-1 sm:ps-1.5">
           {(() => {
             const finalIdx = frames.some(Boolean)
               ? frames.reduce((last, img, i) => (img ? i : last), 0)
@@ -600,11 +602,11 @@ export default function PublicCaseCard({
             return frames.map((imgUrl, idx) => {
               const isFinalHud = idx === finalIdx;
               return (
-                <div key={idx} className="flex items-stretch justify-end gap-1.5 flex-1 min-h-0">
+                <div key={idx} className="flex items-stretch justify-end gap-1 sm:gap-1.5 flex-1 min-h-0">
                   {/* Rotated Vertical White Stage Label */}
-                  <div className="flex items-center justify-center shrink-0 w-4">
+                  <div className="flex items-center justify-center shrink-0 w-3 sm:w-4">
                     <span
-                      className="text-[8px] sm:text-[9px] font-semibold tracking-wider text-white/90 whitespace-nowrap"
+                      className="text-[6.5px] sm:text-[9px] font-semibold tracking-wider text-white/90 whitespace-nowrap"
                       style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
                     >
                       {labels[idx]}
@@ -701,10 +703,10 @@ export default function PublicCaseCard({
               <ArrowLeftRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
 
-            <span className="pointer-events-none absolute bottom-1.5 sm:bottom-2 start-1.5 sm:start-2 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[11px] font-bold uppercase tracking-wider bg-black/65 text-white border border-white/15 backdrop-blur-md shadow-sm max-w-[44%] truncate">
+            <span className={`pointer-events-none absolute bottom-1.5 sm:bottom-2 start-1.5 sm:start-2 px-1.5 py-0.5 sm:px-2 rounded-md text-[10px] sm:text-xs font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} bg-black/65 text-white border border-white/15 backdrop-blur-md shadow-sm max-w-[44%] truncate`}>
               {getPhotoCaption(caseData, caseData.beforeImage, 0) || t('public.beforeBadge', 'Before')}
             </span>
-            <span className="pointer-events-none absolute bottom-1.5 sm:bottom-2 end-1.5 sm:end-2 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[11px] font-bold uppercase tracking-wider bg-primary text-primary-content shadow-sm max-w-[44%] truncate">
+            <span className={`pointer-events-none absolute bottom-1.5 sm:bottom-2 end-1.5 sm:end-2 px-1.5 py-0.5 sm:px-2 rounded-md text-[10px] sm:text-xs font-bold ${!isArabic ? 'uppercase tracking-wider' : ''} bg-primary text-primary-content shadow-sm max-w-[44%] truncate`}>
               {getPhotoCaption(caseData, caseData.afterImage, 1) || t('public.afterBadge', 'After')}
             </span>
           </div>
@@ -731,7 +733,7 @@ export default function PublicCaseCard({
               ) : null;
             })()}
             {totalImages > 1 && (
-              <span className="pointer-events-none absolute top-1.5 sm:top-2.5 end-1.5 sm:end-2.5 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold bg-black/60 text-white border border-white/15 backdrop-blur-md shadow-sm">
+              <span className="pointer-events-none absolute top-1.5 sm:top-2.5 end-1.5 sm:end-2.5 inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2 rounded-full text-[10px] sm:text-xs font-bold tabular-nums bg-black/60 text-white border border-white/15 backdrop-blur-md shadow-sm">
                 <Images size={10} className="shrink-0" />
                 <span>{totalImages}</span>
               </span>
@@ -739,18 +741,18 @@ export default function PublicCaseCard({
           </>
         )}
 
-        <div className="pointer-events-none absolute top-1.5 sm:top-2.5 start-1.5 sm:start-2.5 flex items-center gap-1 max-w-[78%] sm:max-w-[80%]">
+        <div className="pointer-events-none absolute top-1.5 sm:top-2.5 start-1.5 sm:start-2.5 flex items-center gap-1 max-w-[70%] sm:max-w-[80%]">
           {caseData.isFeatured && (
-            <span className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold ${theme.featuredBadge} shadow-sm backdrop-blur-md shrink-0`}>
+            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold ${theme.featuredBadge} shadow-sm backdrop-blur-md shrink-0`}>
               <Star size={10} className="fill-current shrink-0 sm:w-3 sm:h-3" />
-              <span className="truncate">{t('cases.featured', 'Featured')}</span>
+              <span className="hidden sm:inline truncate">{t('cases.featured', 'Featured')}</span>
             </span>
           )}
-          <span className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold uppercase tracking-wide bg-base-200/90 text-base-content border border-neutral-light backdrop-blur-md shadow-sm truncate">
+          <span className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold ${!isArabic ? 'uppercase tracking-wide' : ''} bg-base-200/90 text-base-content border border-neutral-light backdrop-blur-md shadow-sm truncate`}>
             <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-            <span className="truncate">{primaryTreatment}</span>
+            <span className="truncate">{translatedPrimaryTreatment}</span>
             {extraTreatmentCount > 0 && (
-              <span className="text-primary shrink-0 text-[8px] sm:text-[10px]">+{extraTreatmentCount}</span>
+              <span className="text-primary shrink-0 tabular-nums text-[9px] sm:text-[10px]">+{extraTreatmentCount}</span>
             )}
           </span>
         </div>
@@ -758,37 +760,39 @@ export default function PublicCaseCard({
 
       <div className="p-2.5 sm:p-4 flex flex-col flex-1">
         <div className="mb-2 sm:mb-3">
-          <h3 className={`font-bold text-xs sm:text-base ${theme.textPrimary} ${theme.cardLinkHover} transition-colors line-clamp-2 break-words leading-snug`}>
+          <h3 className={`font-semibold sm:font-bold text-xs sm:text-base ${theme.textPrimary} ${theme.cardLinkHover} transition-colors line-clamp-2 break-words leading-snug`}>
             {caseData.title}
           </h3>
 
           {caseData.description && (
-            <p className={`mt-1 sm:mt-1.5 text-[11px] sm:text-sm ${theme.textMuted} line-clamp-2 leading-relaxed`}>
-              {caseData.description}
-            </p>
+            <div className="hidden sm:block">
+              <p className={`mt-1.5 text-sm ${theme.textMuted} line-clamp-2 leading-relaxed`}>
+                {caseData.description}
+              </p>
+            </div>
           )}
         </div>
 
         <div className={`mt-auto pt-2 sm:pt-3 border-t ${theme.hairlineBorder} flex items-center justify-between gap-1.5 sm:gap-2`}>
           <div className="min-w-0">
             {hasBeforeAfter ? (
-              <span className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[11px] font-bold ${theme.accentBadge} truncate max-w-full`}>
+              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 sm:px-2 rounded-md text-[10px] sm:text-xs font-bold ${theme.accentBadge} truncate max-w-full`}>
                 <ArrowLeftRight size={10} className="shrink-0 sm:w-3 sm:h-3" />
                 <span className="truncate">{t('public.beforeAfter')}</span>
               </span>
             ) : totalImages > 1 ? (
-              <span className={`inline-flex items-center gap-1 text-[9px] sm:text-[11px] font-semibold ${theme.textMuted} truncate max-w-full`}>
+              <span className={`inline-flex items-center gap-1 text-[10px] sm:text-xs font-semibold ${theme.textMuted} truncate max-w-full`}>
                 <Images size={11} className="shrink-0" />
                 <span className="truncate">
                   {t('public.photosCount', { count: totalImages, defaultValue: `${totalImages} Photos` })}
                 </span>
               </span>
             ) : formattedDate ? (
-              <span className={`text-[9px] sm:text-[11px] font-medium ${theme.textMuted} truncate block`}>
+              <span className={`text-[10px] sm:text-xs font-medium ${theme.textMuted} truncate block`}>
                 {formattedDate}
               </span>
             ) : (
-              <span className={`text-[9px] sm:text-[11px] font-medium ${theme.textMuted} truncate block`}>
+              <span className={`text-[10px] sm:text-xs font-medium ${theme.textMuted} truncate block`}>
                 {t('public.clinicalCaseFallback', 'Clinical Case')}
               </span>
             )}

@@ -32,6 +32,7 @@
     "date": "التاريخ",
     "start": "البدء",
     "end": "الانتهاء",
+    "duration": "المدة السريعة",
     "type": "نوع الموعد",
     "status": "الحالة",
     "notes": "ملاحظات",
@@ -69,7 +70,31 @@
     "doneBtn": "تم",
     "deleteConfirmFull": "هل أنت متأكد من حذف هذا الموعد نهائياً؟",
     "deleteNote": "لا يمكن التراجع عن هذا الإجراء. ملاحظة: إذا تم إنشاء هذا الموعد تلقائياً من جلسة علاجية، فلن يتم حذف الجلسة الأصلية.",
-    "yesDelete": "نعم، احذف"
+    "yesDelete": "نعم، احذف",
+    "prevDay": "اليوم السابق",
+    "nextDay": "اليوم التالي",
+    "filterActive": "النشطة ({{count}})",
+    "filterAll": "الكل ({{count}})",
+    "noCancelledHidden": "لا توجد مواعيد نشطة. اختر الكل لعرض المواعيد الملغاة أو التي لم يحضر أصحابها.",
+    "whatsappReminderBtn": "تذكير واتساب",
+    "whatsappReminderText": "أهلاً {{name}}، تذكير بموعد أسنانك في عيادة {{clinic}} يوم {{date}} الساعة {{time}}."
+  },
+  "durationUnit": "{{mins}} د",
+  "validation": {
+    "endAfterStart": "وقت الانتهاء يجب أن يكون بعد وقت البدء"
+  },
+  "shiftWarning": {
+    "noShift": "ملاحظة: عيادة {{clinic}} ليس لها مناوبة مجدولة يوم {{day}}.",
+    "outsideHours": "ملاحظة: الوقت المختار خارج ساعات مناوبة {{clinic}} ({{hours}})."
+  },
+  "days": {
+    "saturday": "السبت",
+    "sunday": "الأحد",
+    "monday": "الإثنين",
+    "tuesday": "الثلاثاء",
+    "wednesday": "الأربعاء",
+    "thursday": "الخميس",
+    "friday": "الجمعة"
   },
   "form": {
     "patient": "المريض",

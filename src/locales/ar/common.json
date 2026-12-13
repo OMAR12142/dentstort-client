@@ -9,10 +9,12 @@
     "expenses": "المصروفات",
     "career": "المسيرة المهنية",
     "portfolio": "معرض الأعمال",
+    "pricing": "الأسعار والباقات",
     "howToUse": "كيفية الاستخدام",
     "howItWorks": "كيف يعمل",
     "features": "المميزات",
     "doctorPortfolio": "معرض أعمال الطبيب",
+    "billing": "الاشتراك والفوترة",
     "support": "الدعم"
   },
   "theme": {
@@ -191,7 +193,8 @@
     "close": "إغلاق (Esc)",
     "prevImage": "الصورة السابقة",
     "nextImage": "الصورة التالية",
-    "imageCounter": "صورة {{current}} من {{total}}"
+    "imageCounter": "صورة {{current}} من {{total}}",
+    "imageAlt": "صورة سريرية رقم {{index}}"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -243,6 +246,36 @@
     "body": "تم تعليق وصولك إلى DentStory مؤقتاً. قد يكون ذلك بسبب دفعة معلّقة أو مخالفة الشروط. يرجى التواصل مع الدعم لحل هذه المشكلة.",
     "contactSupport": "تواصل مع الدعم",
     "logout": "تسجيل الخروج"
+  },
+  "imageEditor": {
+    "modalTitle": "تعديل الصورة السريرية",
+    "aspectLabel": "القص",
+    "aspectFree": "حر",
+    "aspect43": "4:3",
+    "aspect11": "1:1",
+    "aspect169": "16:9",
+    "rotateLeft": "تدوير لليسار 90 درجة",
+    "rotateRight": "تدوير لليمين 90 درجة",
+    "flipHorizontal": "قلب أفقي (مرآة)",
+    "flipVertical": "قلب رأسي",
+    "resetAll": "إعادة ضبط الكل",
+    "brightness": "السطوع",
+    "contrast": "التباين",
+    "skipKeepOriginal": "تخطي وإبقاء الأصل",
+    "uploadOriginal": "رفع الأصل مباشرة",
+    "saveAndNext": "حفظ والتالي",
+    "saveAndUploadAll": "حفظ ورفع الكل ({{count}})",
+    "applyAndUpload": "تطبيق التعديل والرفع",
+    "editPhoto": "تعديل وقص",
+    "editShort": "تعديل",
+    "editedBadge": "معدّلة",
+    "previewBadge": "معاينة",
+    "stagedTitle": "صور جاهزة للرفع ({{count}})",
+    "stagedHint": "اضغط على تعديل في أي صورة للقص أو القلب أو تحسين الإضاءة قبل الرفع.",
+    "uploadStagedBtn": "رفع الصور المختارة ({{count}})",
+    "coverStagedHint": "يمكنك تعديل وقص الغلاف أو حفظه مباشرة",
+    "saveCoverBtn": "حفظ الغلاف",
+    "savePhotoBtn": "حفظ الصورة"
   },
   "logOut": "تسجيل الخروج"
 }

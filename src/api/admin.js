@@ -8,21 +8,33 @@ export const getAdminStatsApi = () =>
 export const getRevenueStatsApi = () =>
   api.get('/api/admin/revenue').then((r) => r.data);
 
-// ── GET /api/admin/dentists?search=keyword&page=1&limit=10
+// ── GET /api/admin/dentists?search=keyword&plan=...&filter=...&subscriptionStatus=...&page=1&limit=10
 export const getAdminDentistsApi = (filters = {}) =>
   api
-    .get('/api/admin/dentists', { 
-      params: { 
+    .get('/api/admin/dentists', {
+      params: {
         search: filters.search || '',
         page: filters.page || 1,
-        limit: filters.limit || 10
-      } 
+        limit: filters.limit || 10,
+        ...(filters.filter ? { filter: filters.filter } : {}),
+        ...(filters.status ? { status: filters.status } : {}),
+        ...(filters.plan ? { plan: filters.plan } : {}),
+        ...(filters.subscriptionStatus ? { subscriptionStatus: filters.subscriptionStatus } : {}),
+      },
     })
     .then((r) => r.data);
 
 // ── GET /api/admin/dentists/:id ───────────────
 export const getDentistProfileApi = (id) =>
   api.get(`/api/admin/dentists/${id}`).then((r) => r.data);
+
+// ── PATCH /api/admin/dentists/:id ─────────────
+export const updateDentistByAdminApi = ({ id, ...payload }) =>
+  api.patch(`/api/admin/dentists/${id}`, payload).then((r) => r.data);
+
+// ── DELETE /api/admin/dentists/:id ────────────
+export const deleteDentistCascadeApi = (id) =>
+  api.delete(`/api/admin/dentists/${id}`).then((r) => r.data);
 
 // ── PATCH /api/admin/dentists/:id/status ──────
 export const toggleDentistStatusApi = (id) =>
@@ -52,6 +64,14 @@ export const impersonateDentistApi = (id) =>
 // ── PATCH /api/admin/dentists/:id/portfolio-status
 export const togglePortfolioStatusApi = (id) =>
   api.patch(`/api/admin/dentists/${id}/portfolio-status`).then((r) => r.data);
+
+// ── PATCH /api/admin/dentists/:id/subscription
+export const updateDentistSubscriptionApi = ({ id, ...payload }) =>
+  api.patch(`/api/admin/dentists/${id}/subscription`, payload).then((r) => r.data);
+
+// ── POST /api/admin/seed-founding-doctors
+export const seedFoundingDoctorsApi = () =>
+  api.post('/api/admin/seed-founding-doctors').then((r) => r.data);
 
 // ── Announcements (Public/Auth) ───────────────
 export const getActiveAnnouncementApi = () =>

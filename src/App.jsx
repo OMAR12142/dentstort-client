@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Analytics } from '@vercel/analytics/react';
 import { clearUserQueryCache } from './api/queryClient';
@@ -30,6 +31,8 @@ const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements')
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'));
 const LandingPage = lazy(() => import('./pages/LandingPageAdvanced'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const BillingPage = lazy(() => import('./pages/BillingPage'));
 const SuspendedPage = lazy(() => import('./pages/SuspendedPage'));
 const NotFound = lazy(() => import('./components/common/NotFound'));
 const PublicPortfolioPage = lazy(() => import('./pages/portfolio/PublicPortfolioPage'));
@@ -43,6 +46,7 @@ const ExpenseRecordsPage = lazy(() => import('./pages/ExpenseRecordsPage'));
 // SEO Component
 import SEO from './components/common/SEO';
 import { Toaster } from 'react-hot-toast';
+import UpgradeModal from './components/subscription/UpgradeModal';
 
 /**
  * ProtectedRoute: Wrapper for authenticated user routes
@@ -136,6 +140,8 @@ function DentistRoute() {
 }
 
 export default function App() {
+  const { t, i18n } = useTranslation('admin');
+  const isRtl = i18n.dir() === 'rtl';
   const isDark = useThemeStore((s) => s.isDark);
   const { isShadowMode, exitShadowMode, user } = useAuthStore();
   const queryClient = useQueryClient();
@@ -159,18 +165,22 @@ export default function App() {
     <div className="min-h-screen bg-base-100 text-base-content font-sans">
       <Toaster position="top-right" reverseOrder={false} />
       <Analytics />
-      
+
       {/* Shadow Mode Banner */}
       {isShadowMode && (
-        <div className="fixed top-0 left-0 right-0 z-[9999] bg-warning text-warning-content px-4 py-2 flex items-center justify-center gap-4 shadow-lg border-b border-warning-content/20 animate-in fade-in slide-in-from-top duration-500">
-          <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
-            <span className="animate-pulse">●</span> Shadow Access: Viewing as <strong>{user?.name}</strong>
+        <div className="fixed top-0 inset-x-0 z-[9999] bg-warning text-warning-content px-4 py-2 flex flex-wrap items-center justify-center gap-3 sm:gap-4 shadow-lg border-b border-warning-content/20">
+          <div className={`flex items-center gap-2 text-xs sm:text-sm font-bold ${isRtl ? '' : 'uppercase tracking-wider'}`}>
+            <span className="w-2 h-2 rounded-full bg-current animate-pulse shrink-0" />
+            <span>
+              {t('shadowMode.banner')} <strong>{user?.name}</strong>
+            </span>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={handleExitShadow}
-            className="btn btn-xs btn-outline border-warning-content/30 text-warning-content hover:bg-warning-content hover:text-warning"
+            className="btn btn-xs btn-outline border-warning-content/30 text-warning-content hover:bg-warning-content hover:text-warning cursor-pointer"
           >
-            Return to Admin Dashboard 
+            {t('shadowMode.returnToAdmin')}
           </button>
         </div>
       )}
@@ -184,12 +194,14 @@ export default function App() {
       >
         <BrowserRouter>
           <Routes>
-            {/* Public Landing Page */}
+            {/* Public Landing Page & Pricing */}
             <Route path="/" element={<RootRoute />} />
+            <Route path="/pricing" element={<PricingPage />} />
 
             {/* Public Portfolio Routes */}
             <Route element={<PortfolioLayout />}>
               <Route path="/portfolio/:slug" element={<PublicPortfolioPage />} />
+              <Route path="/portfolio/:slug/flipbook" element={<PublicPortfolioPage initialFlipbookOpen />} />
               <Route path="/portfolio/:slug/case/:caseId" element={<PublicCaseDetailPage />} />
             </Route>
 
@@ -218,6 +230,7 @@ export default function App() {
                   <Route path="/career-analytics" element={<CareerAnalyticsPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/profile/security" element={<ChangePasswordPage />} />
+                  <Route path="/billing" element={<BillingPage />} />
                   <Route path="/portfolio/manage" element={<PortfolioEditorPage />} />
                   <Route path="/how-to-use" element={<HowToUsePage />} />
                   <Route path="/support" element={<SupportPage />} />
@@ -240,6 +253,7 @@ export default function App() {
             <Route path="/suspended" element={<SuspendedPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <UpgradeModal />
         </BrowserRouter>
       </Suspense>
     </div>
